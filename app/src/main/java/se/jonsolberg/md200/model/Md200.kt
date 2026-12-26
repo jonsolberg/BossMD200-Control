@@ -82,6 +82,9 @@ object Md200 {
 
 fun pct(v: Int): Int = (v * 100f / 127f).roundToInt()
 
+/** The value in the middle of option [i] of [n]. */
+fun optionValue(i: Int, n: Int): Int = (2 * i + 1) * 64 / n
+
 fun formatParam(p: Param, v: Int): String = p.options?.let { it[v * it.size / 128] } ?: "${pct(v)}"
 
 /** One MD-200 sound, as far as MIDI can reach it (TAP DIVISION, for one, is only on the pedal). */

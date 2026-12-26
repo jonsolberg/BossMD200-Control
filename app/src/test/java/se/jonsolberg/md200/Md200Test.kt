@@ -8,6 +8,7 @@ import se.jonsolberg.md200.model.Md200
 import se.jonsolberg.md200.model.Param
 import se.jonsolberg.md200.model.Sound
 import se.jonsolberg.md200.model.formatParam
+import se.jonsolberg.md200.model.optionValue
 
 class Md200Test {
     @Test fun slotLabelsMatchThePedalDisplay() {
@@ -29,6 +30,12 @@ class Md200Test {
         assertEquals("A", formatParam(p, 0))
         assertEquals("B", formatParam(p, 64))
         assertEquals("C", formatParam(p, 127))
+    }
+
+    @Test fun choosingAnOptionShowsThatOption() {
+        for (p in Md200.MODES.flatMap { listOf(it.p1, it.p2, it.p3) }) p.options?.forEachIndexed { i, o ->
+            assertEquals(o, formatParam(p, optionValue(i, p.options!!.size)))
+        }
     }
 
     @Test fun valuesAreClamped() = assertEquals(127, Sound().with(Ctl.P3, 300).p3)

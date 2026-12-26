@@ -16,7 +16,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
@@ -80,8 +82,8 @@ fun SettingsScreen(vm: Md200ViewModel) {
     }
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(22.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Section("MIDI connection") {
             Text(
@@ -104,15 +106,15 @@ fun SettingsScreen(vm: Md200ViewModel) {
                         Text(MidiController.transportOf(info), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     if (connected == name) {
-                        Key("Disconnect", vm::disconnect)
+                        OutlinedButton(onClick = vm::disconnect) { Text("Disconnect") }
                     } else {
-                        Key("Connect", { vm.connect(info) }, filled = true)
+                        Button(onClick = { vm.connect(info) }) { Text("Connect") }
                     }
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Key("Refresh", { vm.midi.refresh() })
-                Key(if (bleScanning) "Stop scan" else "Scan Bluetooth MIDI", { if (bleScanning) vm.ble.stop() else permLauncher.launch(permissions) })
+                OutlinedButton(onClick = { vm.midi.refresh() }) { Text("Refresh") }
+                OutlinedButton(onClick = { if (bleScanning) vm.ble.stop() else permLauncher.launch(permissions) }) { Text(if (bleScanning) "Stop scan" else "Scan Bluetooth MIDI") }
             }
             bleError?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
             bleFound.forEach { d ->
@@ -121,17 +123,20 @@ fun SettingsScreen(vm: Md200ViewModel) {
                         Text(d.name)
                         Text("Bluetooth LE MIDI", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Key("Connect", { vm.connectBle(d) }, filled = true)
+                    Button(onClick = { vm.connectBle(d) }) { Text("Connect") }
                 }
             }
         }
 
-        Section("MIDI channel") {
-            Stepper("${vm.midiChannel + 1}", { vm.updateChannel(vm.midiChannel - 1) }, { vm.updateChannel(vm.midiChannel + 1) })
-            Hint("Must match RCH in the pedal's menu (1 from the factory). CCI and PIN must be on. For knob feedback, TCH and CCO too.")
+        Section("Pedal") {
+            Text("MIDI channel", fontSize = 13.sp)
+            Stepper("${vm.midiChannel + 1}", vm.midiChannel > 0, vm.midiChannel < 15) { vm.updateChannel(vm.midiChannel + it) }
+            Hint("Must match RCH in the pedal's menu (1 from the factory). Pin and CCI must be on.")
+            SwitchRow("Follow the pedal's knobs and switches", vm.followPedal, vm::updateFollowPedal)
+            Hint("Needs a cable from the pedal's MIDI OUT, with TCH and CCO on in its menu.")
+            SwitchRow("Change MODE from the app (mode memories)", vm.modeMemories, vm::updateModeMemories)
+            ModeMemories(vm)
         }
-
-        ModeMemories(vm)
 
         Section("MIDI clock") {
             val running by vm.clock.running.collectAsState()
@@ -142,13 +147,15 @@ fun SettingsScreen(vm: Md200ViewModel) {
                 onValueChange = { vm.updateClockBpm(it.roundToInt()) },
                 valueRange = 40f..300f,
             )
-            Key(if (running) "Stop clock" else "Start clock", vm::toggleClock, enabled = connected != null || running, filled = !running)
+            Button(onClick = vm::toggleClock, enabled = connected != null || running) { Text(if (running) "Stop clock" else "Start clock") }
         }
 
-        Section("Control change numbers") {
-            Hint("Factory defaults. Change them here only if you changed them in the pedal's menu (1–31 and 64–95).")
-            Ctl.entries.forEach { CcField(vm, it) }
-            Key("Back to defaults", vm::resetCcs)
+        Section("Saving to the pedal") {
+            Hint(
+                "The MD-200 can't write a memory over MIDI, so “To pedal” is guided: the app sends the sound, you hold MEMORY " +
+                    "until Wrt shows, turn RATE to the memory and hold MEMORY again. Presets saved this way are recalled " +
+                    "with Program Change; the others are sent knob by knob."
+            )
         }
 
         Section("Backup (JSON)") {
@@ -157,24 +164,30 @@ fun SettingsScreen(vm: Md200ViewModel) {
                     "Restoring replaces the app's library with the file's contents."
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Key("Export", { backupOut.launch("md200-backup.json") }, filled = true)
-                Key("Import", { backupIn.launch(arrayOf("application/json", "text/plain", "*/*")) })
+                Button(onClick = { backupOut.launch("md200-backup.json") }) { Text("Export") }
+                OutlinedButton(onClick = { backupIn.launch(arrayOf("application/json", "text/plain", "*/*")) }) { Text("Import") }
             }
         }
 
         Section("Connection test") {
             Hint("Turns the effect off and on again. Watch the ON/OFF light.")
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Key("Blink effect", vm::testEffect, enabled = connected != null)
-                Key("Send all", vm::sendAll, enabled = connected != null)
+                OutlinedButton(onClick = vm::testEffect, enabled = connected != null) { Text("Blink effect") }
+                OutlinedButton(onClick = vm::sendAll, enabled = connected != null) { Text("Send all") }
             }
+        }
+
+        Section("Control change numbers") {
+            Hint("Factory defaults. Change them here only if you changed them in the pedal's menu (1–31 and 64–95).")
+            Ctl.entries.forEach { CcField(vm, it) }
+            OutlinedButton(onClick = vm::resetCcs) { Text("Back to defaults") }
         }
 
         Section("MIDI monitor") {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 FilterChip(selected = vm.logOutgoing, onClick = { vm.logOutgoing = !vm.logOutgoing }, label = { Text("Show outgoing") })
                 Spacer(Modifier.weight(1f))
-                Key("Clear", vm::clearLog)
+                TextButton(onClick = vm::clearLog) { Text("Clear") }
             }
             if (vm.log.isEmpty()) Hint("Nothing yet. Incoming messages show here; turn on “Show outgoing” for what the app sends.")
             vm.log.take(80).forEach {
@@ -188,33 +201,24 @@ fun SettingsScreen(vm: Md200ViewModel) {
 /** Lets the app switch MODE, which the pedal has no control change for. */
 @Composable
 private fun ModeMemories(vm: Md200ViewModel) {
-    Section("Mode memories") {
+    Hint(
+        "MIDI can't turn the MODE knob, but recalling a memory changes the mode. Give up 12 memories, one saved in each " +
+            "mode, and the app recalls the right one and sends the knobs on top. When off, you turn MODE yourself."
+    )
+    if (!vm.modeMemories) return
+    Text("First of the 12 memories", fontSize = 13.sp)
+    Stepper("${vm.modeBase}", vm.modeBase > 1, vm.modeBase < Md200.MAX_MODE_BASE) { vm.updateModeBase(vm.modeBase + it) }
+    Hint(
+        "Do this once for each line: turn MODE on the pedal, hold MEMORY until Wrt shows, turn RATE to the memory and hold " +
+            "MEMORY again. It overwrites those memories in the pedal. Tap a line to check it."
+    )
+    Md200.MODES.forEachIndexed { i, m ->
         Row(
-            Modifier.fillMaxWidth().clickable(role = Role.Switch) { vm.updateModeMemories(!vm.modeMemories) },
+            Modifier.fillMaxWidth().clickable { vm.recallModeMemory(i) }.padding(vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Change MODE from the app", Modifier.weight(1f), fontSize = 15.sp)
-            Switch(checked = vm.modeMemories, onCheckedChange = vm::updateModeMemories)
-        }
-        Hint(
-            "The MD-200 has no MIDI message for MODE, but recalling a memory changes it. Give up 12 memories, one saved " +
-                "in each mode, and the app recalls the right one and sends the knobs on top. Off: you turn MODE on the pedal yourself."
-        )
-        if (!vm.modeMemories) return@Section
-        Text("First memory", fontSize = 13.sp)
-        Stepper("${vm.modeBase}", { vm.updateModeBase(vm.modeBase - 1) }, { vm.updateModeBase(vm.modeBase + 1) })
-        Hint(
-            "Once, for each line: turn MODE on the pedal, hold MEMORY until Wrt shows, turn RATE to the memory, and hold " +
-                "MEMORY again. This overwrites those memories in the pedal. Then tap a line to check it."
-        )
-        Md200.MODES.forEachIndexed { i, m ->
-            Row(
-                Modifier.fillMaxWidth().clickable { vm.recallModeMemory(i) }.padding(vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(Md200.slotLabel(vm.modeBase + i), Modifier.width(64.dp), fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.primary)
-                Text(m.name, fontSize = 15.sp)
-            }
+            Text(Md200.slotLabel(vm.modeBase + i), Modifier.width(64.dp), fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.primary)
+            Text(m.name, fontSize = 14.sp)
         }
     }
 }
@@ -240,10 +244,18 @@ private fun CcField(vm: Md200ViewModel, ctl: Ctl) {
 }
 
 @Composable
-private fun Stepper(value: String, down: () -> Unit, up: () -> Unit) {
+private fun Stepper(value: String, canDown: Boolean, canUp: Boolean, step: (Int) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Key("−", down)
-        Text(value, Modifier.width(72.dp), fontSize = 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-        Key("+", up)
+        OutlinedButton(onClick = { step(-1) }, enabled = canDown) { Text("−") }
+        Text(value, Modifier.width(64.dp), fontSize = 22.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+        OutlinedButton(onClick = { step(1) }, enabled = canUp) { Text("+") }
+    }
+}
+
+@Composable
+private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(role = Role.Switch) { onChange(!checked) }, verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), fontSize = 14.sp)
+        Switch(checked = checked, onCheckedChange = onChange)
     }
 }

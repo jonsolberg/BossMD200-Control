@@ -71,6 +71,9 @@ class Md200ViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var modeBase by mutableStateOf(prefs.getInt("modeBase", Md200.DEFAULT_MODE_BASE).coerceIn(1, Md200.MAX_MODE_BASE))
         private set
+    /** Move the knobs in the app when they are turned on the pedal. */
+    var followPedal by mutableStateOf(prefs.getBoolean("followPedal", true))
+        private set
     var clockBpm by mutableStateOf(prefs.getInt("clockBpm", 120))
         private set
     var logOutgoing by mutableStateOf(false)
@@ -252,7 +255,7 @@ class Md200ViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun receiveCc(ch: Int, n: Int, v: Int) {
         addLog("← ch${ch + 1} CC $n = $v")
-        if (ch != midiChannel || recent(sentAt[n])) return
+        if (!followPedal || ch != midiChannel || recent(sentAt[n])) return
         val ctl = ccMap.entries.firstOrNull { it.value == n }?.key ?: return
         when (ctl) {
             Ctl.EFFECT -> engaged = v >= 64
@@ -263,7 +266,7 @@ class Md200ViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun receiveProgram(ch: Int, n: Int) {
         addLog("← ch${ch + 1} PC $n (${Md200.slotLabel(n)})")
-        if (ch != midiChannel || recent(programSentAt)) return
+        if (!followPedal || ch != midiChannel || recent(programSentAt)) return
         engaged = true
         pendingMode = null
         val mode = reservedMode(n)
@@ -369,6 +372,7 @@ class Md200ViewModel(app: Application) : AndroidViewModel(app) {
         return PresetStore.backupJson(
             presets,
             JSONObject().put("midiChannel", midiChannel).put("modeMemories", modeMemories).put("modeBase", modeBase)
+                .put("followPedal", followPedal)
                 .put("clockBpm", clockBpm).put("cc", ccs),
         )
     }
@@ -380,6 +384,7 @@ class Md200ViewModel(app: Application) : AndroidViewModel(app) {
             updateChannel(it.optInt("midiChannel", midiChannel))
             updateModeBase(it.optInt("modeBase", modeBase))
             updateModeMemories(it.optBoolean("modeMemories", modeMemories))
+            updateFollowPedal(it.optBoolean("followPedal", followPedal))
             updateClockBpm(it.optInt("clockBpm", clockBpm))
             it.optJSONObject("cc")?.let { o -> Ctl.entries.forEach { c -> updateCc(c, o.optInt(c.name, ccMap.getValue(c))) } }
         }
@@ -431,6 +436,11 @@ class Md200ViewModel(app: Application) : AndroidViewModel(app) {
     fun updateChannel(ch: Int) {
         midiChannel = ch.coerceIn(0, 15)
         prefs.edit().putInt("channel", midiChannel).apply()
+    }
+
+    fun updateFollowPedal(b: Boolean) {
+        followPedal = b
+        prefs.edit().putBoolean("followPedal", b).apply()
     }
 
     fun updateCc(ctl: Ctl, n: Int) {

@@ -1,10 +1,13 @@
 package se.jonsolberg.md200.ui
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -16,58 +19,52 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.imageResource
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.onLongClick
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.semantics.ProgressBarRangeInfo
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
+import se.jonsolberg.md200.R
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
-import kotlin.random.Random
-
-/** Blue metallic paint: fine light and dark flakes on a flat colour. */
-fun Modifier.steelPaint(): Modifier = drawWithCache {
-    val rnd = Random(7)
-    val flakes = List((size.width * size.height / 260f).toInt().coerceAtMost(7000)) {
-        Triple(rnd.nextFloat() * size.width, rnd.nextFloat() * size.height, rnd.nextFloat())
-    }
-    onDrawBehind {
-        drawRect(Steel)
-        flakes.forEach { (x, y, a) ->
-            drawRect(if (a > 0.5f) Color.White.copy(alpha = (a - 0.4f) * 0.22f) else Color.Black.copy(alpha = a * 0.16f), Offset(x, y), Size(1.6f, 1.6f))
-        }
-    }
-}
 
 // ------------------------------------------------------------------ seven-segment display
 
@@ -77,7 +74,7 @@ private val SEGMENTS = mapOf(
     '8' to 0x7F, '9' to 0x6F, '-' to 0x40, 'M' to 0x37, 'A' to 0x77, 'N' to 0x54, ' ' to 0,
 )
 
-/** Red three-digit display. A '.' lights the point of the character before it. */
+/** Red three-digit display, drawn on the glass of the panel artwork. A '.' lights the point of the character before it. */
 @Composable
 fun SegmentDisplay(text: String, modifier: Modifier = Modifier) {
     val cells = ArrayList<Pair<Int, Boolean>>()
@@ -86,7 +83,7 @@ fun SegmentDisplay(text: String, modifier: Modifier = Modifier) {
         else cells += (SEGMENTS[ch] ?: 0) to false
     }
     while (cells.size < 3) cells.add(0, 0 to false)
-    Canvas(modifier.background(Color(0xFF14090A)).semantics { contentDescription = "Display: $text" }) {
+    Canvas(modifier.semantics { contentDescription = "Display: $text" }) {
         val h = size.height * 0.62f
         val w = minOf(h * 0.52f, size.width / 4.4f)
         val gap = w * 0.42f
@@ -117,23 +114,32 @@ private fun DrawScope.drawDigit(o: Offset, w: Float, h: Float, bits: Int, dot: B
     val segs = listOf(
         seg(0f, 0f, w, 0f), seg(w, 0f, w, m), seg(w, m, w, h), seg(0f, h, w, h), seg(0f, m, 0f, h), seg(0f, 0f, 0f, m), seg(0f, m, w, m),
     )
-    val off = Color(0xFF301214)
+    val off = Color(0xFF26100F)
     segs.forEachIndexed { i, p ->
-        drawPath(p, if (bits shr i and 1 == 1) Color(0xFFFF3022) else off)
+        if (bits shr i and 1 == 1) {
+            drawPath(p, DisplayRed.copy(alpha = 0.10f), style = Stroke(t * 1.7f, join = StrokeJoin.Round))
+            drawPath(p, DisplayRed.copy(alpha = 0.16f), style = Stroke(t * 0.7f, join = StrokeJoin.Round))
+        }
+        drawPath(p, if (bits shr i and 1 == 1) DisplayRed else off)
     }
-    drawCircle(if (dot) Color(0xFFFF3022) else off, t * 0.55f, pt(w + t * 1.1f, h))
+    drawCircle(if (dot) DisplayRed else off, t * 0.55f, pt(w + t * 1.1f, h))
 }
 
 // ------------------------------------------------------------------ panel layout
 
+const val PANEL_HEIGHT = 790f
+
+private val panelFont = FontFamily(Font(R.font.panel, FontWeight.Bold))
+
 /**
- * Places each child centred on its own point of the panel, measured on the pedal itself:
- * 600 units wide, [PANEL_HEIGHT] high.
+ * The pedal: rendered artwork (tools/render_pedal.py) with the live parts on top. Each child is
+ * centred on its own point, in the artwork's units: 600 wide, [PANEL_HEIGHT] high.
  */
 @Composable
 fun PanelLayout(modifier: Modifier = Modifier, content: @Composable PanelScope.() -> Unit) {
-    BoxWithConstraints(modifier) {
+    BoxWithConstraints(modifier.aspectRatio(600f / PANEL_HEIGHT)) {
         val scope = PanelScope(maxWidth / 600f, LocalDensity.current)
+        Image(painterResource(R.drawable.pedal_panel), null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
         Layout({ scope.content() }) { children, c ->
             val u = c.maxWidth / 600f
             val placed = children.map { it.measure(Constraints()) to it.layoutId as Offset }
@@ -144,28 +150,21 @@ fun PanelLayout(modifier: Modifier = Modifier, content: @Composable PanelScope.(
     }
 }
 
-const val PANEL_HEIGHT = 790f
-
 class PanelScope(val unit: Dp, private val density: Density) {
     fun Modifier.at(x: Number, y: Number) = layoutId(Offset(x.toFloat(), y.toFloat()))
     fun size(units: Number): Dp = unit * units.toFloat()
 
+    /** Text that changes; the rest is part of the artwork. */
     @Composable
-    fun Print(text: String, x: Number, y: Number, size: Number = 17, weight: FontWeight = FontWeight.Bold, color: Color = Ink) {
+    fun Print(text: String, x: Number, y: Number, size: Number) {
         val fs = with(density) { size(size).toSp() }
-        Text(
-            text, Modifier.at(x, y), color = color, fontSize = fs, lineHeight = fs * 1.1f, fontWeight = weight,
-            textAlign = TextAlign.Center, softWrap = false,
-        )
+        Text(text, Modifier.at(x, y), color = Ink, fontSize = fs, lineHeight = fs, fontFamily = panelFont, fontWeight = FontWeight.Bold, softWrap = false)
     }
 
-    /** Small indicator hole, lit or dark. */
+    /** A piece of artwork, [w] x [h] units. */
     @Composable
-    fun Lamp(x: Number, y: Number, lit: Boolean, color: Color = LampRed) {
-        Canvas(Modifier.at(x, y).size(size(16))) {
-            drawCircle(Ink)
-            drawCircle(if (lit) color else Color(0xFF2C3A42), this.size.minDimension * 0.36f)
-        }
+    fun Part(@DrawableRes id: Int, x: Number, y: Number, w: Number, h: Number = w) {
+        Image(painterResource(id), null, Modifier.at(x, y).size(size(w), size(h)))
     }
 
     /** The black push buttons. The touch area is larger than the button. */
@@ -174,6 +173,8 @@ class PanelScope(val unit: Dp, private val density: Density) {
         var down by remember { mutableStateOf(false) }
         val tap by rememberUpdatedState(onTap)
         val hold by rememberUpdatedState(onHold)
+        val up = ImageBitmap.imageResource(R.drawable.pedal_button)
+        val pressed = ImageBitmap.imageResource(R.drawable.pedal_button_down)
         Canvas(
             Modifier.at(x, y).size(size(110), size(76))
                 .semantics {
@@ -188,17 +189,34 @@ class PanelScope(val unit: Dp, private val density: Density) {
                         onTap = { tap() }, onLongPress = { (hold ?: tap)() },
                     )
                 },
-        ) {
-            val b = Size(this.size.width * 0.46f, this.size.height * 0.38f)
-            val o = Offset((this.size.width - b.width) / 2, (this.size.height - b.height) / 2)
-            drawRoundRect(Ink, o, b, CornerRadius(b.height * 0.16f))
-            val e = b.height * if (down) 0.18f else 0.12f
-            drawRoundRect(if (down) Color(0xFF111416) else Color(0xFF24292C), o + Offset(e, e), Size(b.width - 2 * e, b.height - 2 * e), CornerRadius(b.height * 0.1f))
-        }
+        ) { drawPart(if (down) pressed else up, this.size.height) }
     }
 }
 
+/** Draws square artwork centred here, [side] pixels wide; it may reach outside the canvas. */
+private fun DrawScope.drawPart(image: ImageBitmap, side: Float) {
+    val n = side.roundToInt()
+    drawImage(
+        image, dstOffset = IntOffset((center.x - side / 2).roundToInt(), (center.y - side / 2).roundToInt()),
+        dstSize = IntSize(n, n), filterQuality = FilterQuality.Medium,
+    )
+}
+
+/** Artwork canvases are this many times the radius of the part, to leave room for its shadow. */
+private const val PART_MARGIN = 2.9f
+
 // ------------------------------------------------------------------ knob
+
+/** The knob artwork with its white dot; [r] is the radius, [angle] is in degrees clockwise from the right. */
+private fun DrawScope.drawKnob(image: ImageBitmap, small: Boolean, r: Float, angle: Float) {
+    drawPart(image, r * PART_MARGIN)
+    val a = Math.toRadians(angle.toDouble())
+    val cap = center - Offset(0f, r * if (small) 0.13f else 0.10f)
+    val dot = cap + Offset(cos(a).toFloat(), sin(a).toFloat()) * (r * if (small) 0.65f else 0.56f)
+    val dr = r * if (small) 0.115f else 0.10f
+    drawCircle(Color.Black.copy(alpha = 0.45f), dr * 1.22f, dot + Offset(0f, dr * 0.08f))
+    drawCircle(Color(0xFFF7F6F3), dr, dot)
+}
 
 /** Steel-capped knob, 0..127. Drag up/right to turn clockwise, double-tap to centre. */
 @Composable
@@ -208,6 +226,7 @@ fun PedalKnob(
     description: String,
     onValueChange: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    small: Boolean = false,
     onTurning: (Boolean) -> Unit = {},
 ) {
     var dragging by remember { mutableStateOf(false) }
@@ -217,6 +236,7 @@ fun PedalKnob(
     val turning by rememberUpdatedState(onTurning)
     LaunchedEffect(value) { if (!dragging) accum = value.toFloat() }
     val pxPerStep = with(LocalDensity.current) { 1.5.dp.toPx() }
+    val image = ImageBitmap.imageResource(if (small) R.drawable.pedal_knob_small else R.drawable.pedal_knob)
     fun stop() { dragging = false; turning(false) }
 
     Canvas(
@@ -239,23 +259,7 @@ fun PedalKnob(
                 }
             }
             .pointerInput(Unit) { detectTapGestures(onDoubleTap = { change(64) }) },
-    ) { drawSteelKnob(135f + 270f * value / 127f) }
-}
-
-/** Black skirt, brushed cap and a white dot; [angle] in degrees clockwise from the right. */
-fun DrawScope.drawSteelKnob(angle: Float, r: Float = size.minDimension / 2f, c: Offset = center) {
-    drawCircle(Color.Black.copy(alpha = 0.28f), r * 0.98f, c + Offset(0f, r * 0.07f))
-    drawCircle(Color(0xFF17191B), r * 0.96f, c)
-    drawCircle(Color(0xFF4A4F53), r * 0.90f, c, style = Stroke(r * 0.03f))
-    val brushed = listOf(
-        Color(0xFFC9CCCE), Color(0xFF8A8E91), Color(0xFFDADCDD), Color(0xFF7F8386),
-        Color(0xFFCDD0D1), Color(0xFF8D9194), Color(0xFFD5D7D8), Color(0xFF85898C), Color(0xFFC9CCCE),
-    )
-    drawCircle(Brush.sweepGradient(brushed, c), r * 0.76f, c)
-    val a = Math.toRadians(angle.toDouble())
-    val dot = c + Offset(cos(a).toFloat(), sin(a).toFloat()) * (r * 0.56f)
-    drawCircle(Color(0xFF3A3E41), r * 0.135f, dot)
-    drawCircle(Color.White, r * 0.105f, dot)
+    ) { drawKnob(image, small, size.minDimension / 2, 125f + 290f * value / 127f) }
 }
 
 // ------------------------------------------------------------------ mode dial
@@ -264,26 +268,30 @@ private class ModeName(val text: String, val x: Float, val y: Float, val side: I
 
 /** The names as printed round the dial, in units from its centre. side: -1 ends at x, 0 centred, 1 starts at x. */
 private val MODE_NAMES = listOf(
-    ModeName("CHORUS", 0f, -68f, 0), ModeName("CE-1\nCHORUS", 38f, -57f, 1), ModeName("FLANGER", 57f, -28f, 1),
-    ModeName("PHASER", 62f, 0f, 1), ModeName("VINTAGE\nPHASER", 57f, 27f, 1), ModeName("CLASSIC VIBE", 36f, 53f, 1),
-    ModeName("VIBRATO", 0f, 70f, 0), ModeName("TREMOLO", -36f, 53f, -1), ModeName("ROTARY", -57f, 28f, -1),
-    ModeName("AUTO\nWAH", -62f, 0f, -1), ModeName("SLICER", -57f, -28f, -1), ModeName("OVERTONE", -36f, -53f, -1),
+    ModeName("CHORUS", 0f, -72f, 0), ModeName("CE-1\nCHORUS", 36f, -59f, 1), ModeName("FLANGER", 56f, -30f, 1),
+    ModeName("PHASER", 61f, 0f, 1), ModeName("VINTAGE\nPHASER", 56f, 29f, 1), ModeName("CLASSIC VIBE", 35f, 57f, 1),
+    ModeName("VIBRATO", 0f, 74f, 0), ModeName("TREMOLO", -35f, 57f, -1), ModeName("ROTARY", -56f, 30f, -1),
+    ModeName("AUTO\nWAH", -61f, 0f, -1), ModeName("SLICER", -56f, -30f, -1), ModeName("OVERTONE", -35f, -57f, -1),
 )
 
-/** The twelve-way MODE dial, 246 x 170 units. Tap a name, or drag round the dial. */
+const val DIAL_WIDTH = 240f
+const val DIAL_HEIGHT = 172f
+
+/** The twelve-way MODE dial. Tap a name, or drag round the dial. */
 @Composable
 fun ModeDial(selected: Int, name: String, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     val measurer = rememberTextMeasurer()
     val select by rememberUpdatedState(onSelect)
     val now by rememberUpdatedState(selected)
+    val image = ImageBitmap.imageResource(R.drawable.pedal_knob)
 
     fun pick(p: Offset, w: Float, h: Float) {
-        val u = w / 246f
+        val u = w / DIAL_WIDTH
         val dx = (p.x - w / 2) / u
         val dy = (p.y - h / 2) / u
         val d = dx * dx + dy * dy
         if (d < 80f) return
-        val i = if (d < 58f * 58f) {
+        val i = if (d < 57f * 57f) {
             val deg = Math.toDegrees(atan2(dy, dx).toDouble())
             (((deg + 90 + 360) % 360) / 30).roundToInt() % 12
         } else {
@@ -309,36 +317,35 @@ fun ModeDial(selected: Int, name: String, onSelect: (Int) -> Unit, modifier: Mod
                 detectDragGestures { c, _ -> c.consume(); pick(c.position, size.width.toFloat(), size.height.toFloat()) }
             },
     ) {
-        val u = size.width / 246f
-        val c = center
-        MODE_NAMES.forEachIndexed { i, m ->
-            val on = i == selected
-            val a = Math.toRadians(-90.0 + 30 * i)
-            drawCircle(if (on) Color.White else Ink, 2.6f * u, c + Offset(cos(a).toFloat(), sin(a).toFloat()) * (54f * u))
-            val fs = (13.5f * u).toSp()
-            val l = measurer.measure(
-                m.text,
-                TextStyle(
-                    color = if (on) Color.White else Ink, fontSize = fs, lineHeight = fs, fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.02).em, textAlign = if (m.side < 0) TextAlign.End else TextAlign.Start,
-                ),
-            )
-            val x = c.x + m.x * u - l.size.width * (1 - m.side) / 2f
-            val y = c.y + m.y * u - l.size.height / 2f
-            if (on) drawRect(Ink, Offset(x - 3 * u, y - u), Size(l.size.width + 6 * u, l.size.height + 2 * u))
-            drawText(l, topLeft = Offset(x, y))
-        }
-        drawSteelKnob(-90f + 30f * selected, 48f * u, c)
+        val u = size.width / DIAL_WIDTH
+        drawKnob(image, small = false, r = 47f * u, angle = -90f + 30f * selected)
+        // The names are printed on the artwork; the chosen one is lit on top of its print.
+        val m = MODE_NAMES[selected]
+        val fs = (15f * u).toSp()
+        val l = measurer.measure(
+            m.text,
+            TextStyle(
+                color = Color.White, fontSize = fs, lineHeight = fs, fontFamily = panelFont, fontWeight = FontWeight.Bold,
+                textAlign = if (m.side < 0) TextAlign.End else TextAlign.Start,
+                platformStyle = PlatformTextStyle(includeFontPadding = false),
+            ),
+        )
+        val at = Offset(center.x + m.x * u - l.size.width * (1 - m.side) / 2f, center.y + m.y * u - l.size.height / 2f)
+        drawRoundRect(Ink, at - Offset(4 * u, 1.5f * u), Size(l.size.width + 8 * u, l.size.height + 3 * u), CornerRadius(3 * u))
+        drawText(l, topLeft = at)
+        val a = Math.toRadians(-90.0 + 30 * selected)
+        drawCircle(Color.White, 2.9f * u, center + Offset(cos(a).toFloat(), sin(a).toFloat()) * (53f * u))
     }
 }
 
 // ------------------------------------------------------------------ footswitch
 
-/** Steel switch; the label and light bar are printed on the panel. */
 @Composable
 fun Footswitch(label: String, lit: Boolean, onPress: () -> Unit, modifier: Modifier = Modifier) {
     var down by remember { mutableStateOf(false) }
     val press by rememberUpdatedState(onPress)
+    val up = ImageBitmap.imageResource(R.drawable.pedal_foot)
+    val pressed = ImageBitmap.imageResource(R.drawable.pedal_foot_down)
     Canvas(
         modifier
             .semantics {
@@ -351,14 +358,5 @@ fun Footswitch(label: String, lit: Boolean, onPress: () -> Unit, modifier: Modif
                 // Act on touch-down: a tapped tempo must not wait for the finger to lift.
                 detectTapGestures(onPress = { down = true; press(); tryAwaitRelease(); down = false })
             },
-    ) {
-        val r = size.minDimension / 2
-        val c = center
-        drawCircle(Color.Black.copy(alpha = 0.3f), r * 0.97f, c + Offset(0f, r * 0.08f))
-        drawCircle(Color(0xFFB4B7B8), r * 0.95f, c)
-        drawCircle(Color(0xFF55595B), r * 0.72f, c)
-        val k = if (down) 0.62f else 0.67f
-        drawCircle(if (down) Color(0xFFC4C2BC) else Color(0xFFDEDCD6), r * k, c)
-        drawCircle(Color(0xFF8E8C87), r * k, c, style = Stroke(r * 0.03f))
-    }
+    ) { drawPart(if (down) pressed else up, size.minDimension / 2 * PART_MARGIN) }
 }

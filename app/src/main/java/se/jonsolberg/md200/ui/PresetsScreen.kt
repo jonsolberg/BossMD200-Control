@@ -106,7 +106,7 @@ fun PresetsScreen(vm: Md200ViewModel, onOpenPreset: () -> Unit) {
                     IconButton(onClick = { selected.clear() }) { Icon(Icons.Default.Close, "Clear selection") }
                 }
             },
-            title = { Text(if (selected.isEmpty()) "Memories" else "${selected.size} selected") },
+            title = { Text(if (selected.isEmpty()) "Presets" else "${selected.size} selected") },
             actions = {
                 if (selected.size == 1 && vm.presets[selected.first()].sound != null) {
                     TextButton(
@@ -142,7 +142,7 @@ fun PresetsScreen(vm: Md200ViewModel, onOpenPreset: () -> Unit) {
                             onClick = { menuOpen = false; exportLauncher.launch("md200-presets.json") },
                         )
                         DropdownMenuItem(
-                            text = { Text("Import (from memory ${(selected.minOrNull() ?: vm.current).coerceAtLeast(1)}…)") },
+                            text = { Text("Import (into ${(selected.minOrNull() ?: vm.current).coerceAtLeast(1)}…)") },
                             onClick = { menuOpen = false; importLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
                         )
                     }
@@ -150,7 +150,7 @@ fun PresetsScreen(vm: Md200ViewModel, onOpenPreset: () -> Unit) {
             },
         )
         Text(
-            "Tap to load, hold to select. Green = saved in the pedal, amber = only in the app.",
+            "Tap to load · long-press to select · colour bar: green = in the pedal (recalled by Program Change), amber = only in the app (sent as CCs)",
             fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
         )
@@ -183,8 +183,8 @@ fun PresetsScreen(vm: Md200ViewModel, onOpenPreset: () -> Unit) {
 
     when (dialog) {
         PresetDialog.COPY -> NumberDialog(
-            title = "Copy ${selected.size} to…",
-            hint = "First memory (1–127)",
+            title = "Copy ${selected.size} preset(s) to…",
+            hint = "First destination number",
             initial = (selected.max() + 1).coerceAtMost(Md200.SLOTS - 1),
             onDismiss = { dialog = PresetDialog.NONE },
         ) { shown ->
@@ -192,7 +192,7 @@ fun PresetsScreen(vm: Md200ViewModel, onOpenPreset: () -> Unit) {
                 val n = vm.copy(selected.toList(), shown)
                 toast("Copied $n")
                 selected.clear()
-            } else toast("That memory can’t be used")
+            } else toast("Invalid preset number")
             dialog = PresetDialog.NONE
         }
         PresetDialog.RENAME -> {
@@ -200,7 +200,7 @@ fun PresetsScreen(vm: Md200ViewModel, onOpenPreset: () -> Unit) {
             var name by remember { mutableStateOf(vm.presets[n].name) }
             AlertDialog(
                 onDismissRequest = { dialog = PresetDialog.NONE },
-                title = { Text("Rename memory $n") },
+                title = { Text("Rename preset $n") },
                 text = { OutlinedTextField(name, { name = it.take(40) }, singleLine = true, label = { Text("Name") }) },
                 confirmButton = {
                     TextButton(onClick = {
@@ -214,8 +214,8 @@ fun PresetsScreen(vm: Md200ViewModel, onOpenPreset: () -> Unit) {
         }
         PresetDialog.RESET -> AlertDialog(
             onDismissRequest = { dialog = PresetDialog.NONE },
-            title = { Text("Clear ${selected.size}?") },
-            text = { Text("This empties the slots in the app. Memories saved in the pedal are not erased.") },
+            title = { Text("Clear ${selected.size} preset(s)?") },
+            text = { Text("This empties the slots in the app. Presets already saved in the pedal are not erased.") },
             confirmButton = {
                 TextButton(onClick = {
                     vm.reset(selected.toList())
@@ -263,7 +263,7 @@ private fun PresetRow(
         Text(
             if (p.number == Md200.MANUAL) "MAN" else "%03d".format(p.number),
             fontFamily = FontFamily.Monospace, fontSize = 16.sp,
-            color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            color = if (isCurrent) DisplayRed else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 12.dp),
         )
         Column(Modifier.weight(1f)) {

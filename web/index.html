@@ -5,133 +5,185 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MD-200 Control – web editor for the BOSS MD-200</title>
-<meta name="description" content="Edit the BOSS MD-200 in the browser over MIDI: 12 modes, all knobs and a library for its 127 memories.">
+<meta name="description" content="Edit the BOSS MD-200 in the browser over MIDI: all 12 modes, the knobs and a preset library for its 127 memories.">
+<link rel="icon" href="img/icon.png">
 <style>
-:root{--bg:#121517;--bar:#191e21;--ink:#e4e8ea;--mute:#a9b4ba;--line:#4b565c;--hi:#7dbee0;--steel:#4a93ba;--dark:#0c161c;--red:#ff3b4e;--good:#57c98a;--amber:#e5b04a;color-scheme:dark}
+:root{--bg:#f4f2ee;--card:#fff;--ink:#1f2328;--muted:#6b6f76;--line:#e2ded6;--accent:#d9572b;--good:#2e8b57;--amber:#c8860b;
+  --panel:#1d2026;--panel2:#2a2e36;--knob:#d7d9dd;--led:#ff4b3a}
+@media (prefers-color-scheme:dark){:root{--bg:#121418;--card:#1b1e24;--ink:#e8e9ec;--muted:#9aa0a8;--line:#2c3038}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Helvetica Neue",Helvetica,Arial,sans-serif}
-a{color:var(--hi)}
-[hidden]{display:none!important}
-header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#000;padding:10px 16px}
-h1{font-size:19px;font-weight:900;margin:0;margin-right:auto}
-h2{font-size:17px;margin:0 0 10px}
-section{border-top:1px solid var(--line);padding:14px 0 22px}
-section:first-child{border-top:0}
-p{margin:0 0 10px}.hint{color:var(--mute);font-size:13px}
-button,select,input{font:inherit;color:inherit}
-button,.key{background:none;border:1px solid var(--line);border-radius:2px;padding:9px 14px;font-weight:600;font-size:14px;cursor:pointer;color:var(--ink);text-decoration:none;display:inline-block}
-button:hover,.key:hover{border-color:var(--hi)}
-button.main,.key.main{background:var(--hi);border-color:var(--hi);color:var(--dark)}
-button:disabled{opacity:.4;cursor:default}
-:focus-visible{outline:2px solid #fff;outline-offset:2px}
-select,input[type=text],input[type=number]{background:var(--bar);border:1px solid var(--line);border-radius:2px;padding:7px 8px}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--accent)}
+.wrap{max-width:1100px;margin:0 auto;padding:16px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-bottom:12px}
+header h1{font-size:22px;margin:0}
+header .sub{color:var(--muted);font-size:13px;flex-basis:100%;margin-top:-6px}
+.grow{flex:1}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px}
+.card h2{font-size:15px;margin:0 0 10px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-#state{font-size:13px;color:var(--mute)}#state.on{color:var(--good)}
-.note{padding:12px 16px;background:#4a1a20;color:#fff;font-size:14px}
-#mode-note{background:#1e3a48;display:flex;gap:12px;align-items:center}
-main{display:grid;grid-template-columns:minmax(0,600px) minmax(0,1fr);max-width:1240px;margin:0 auto;gap:0 28px;padding:16px}
-.side{min-width:0}
-@media(max-width:900px){main{grid-template-columns:minmax(0,1fr);padding:0}.side{padding:0 16px}}
-/* panel: everything is placed by its centre, in the pedal's own proportions (600 x 790 units) */
-#wrap{container-type:inline-size;align-self:start}
-#panel{--u:calc(100cqw / 600);position:relative;height:calc(790 * var(--u));background-color:var(--steel);color:var(--dark);overflow:hidden;user-select:none;-webkit-user-select:none}
-#panel>*{position:absolute;left:calc(var(--x) * var(--u));top:calc(var(--y) * var(--u));transform:translate(-50%,-50%)}
-#panel span,#panel output{font-size:calc(var(--s,17) * var(--u));font-weight:700;line-height:1.1;text-align:center;white-space:pre;pointer-events:none}
-#panel output{font-weight:500}
-#disp{background:#14090a;width:calc(140 * var(--u));height:calc(84 * var(--u))}
-.knob{width:calc(98 * var(--u));height:calc(98 * var(--u));touch-action:none;cursor:grab;border-radius:50%}.knob.p{width:calc(78 * var(--u));height:calc(78 * var(--u))}
-.knob svg{width:100%;height:100%;display:block;overflow:visible}
-#dial{width:calc(246 * var(--u));height:calc(170 * var(--u));touch-action:none;cursor:pointer;overflow:visible}
-#dial text{font-size:13.5px;font-weight:700;letter-spacing:-.02em;fill:var(--dark)}#dial text.on{fill:#fff}
-.rule{width:calc(100 * var(--u));height:max(1px,calc(2 * var(--u)));background:var(--dark)}
-.step{width:100%;height:calc(5 * var(--u));background:#0003}
-.lamp{width:calc(16 * var(--u));height:calc(16 * var(--u));border-radius:50%;background:radial-gradient(circle,var(--c,#2c3a42) 0 50%,var(--dark) 54%)}.lamp.on{--c:var(--red)}.lamp.on.g{--c:#3be08a}
-#panel .push{width:calc(110 * var(--u));height:calc(76 * var(--u));border:0;padding:0}
-.push::before{content:"";position:absolute;inset:31% 27%;border-radius:calc(4 * var(--u));background:#24292c;border:calc(3.5 * var(--u)) solid var(--dark)}.push:active::before{background:#111416}
-.bar{width:calc(120 * var(--u));height:calc(13 * var(--u));background:#4e2630}.bar.on{background:var(--red)}
-#panel .foot{width:calc(104 * var(--u));height:calc(104 * var(--u));border:0;padding:0;border-radius:50%;touch-action:manipulation;background:radial-gradient(circle closest-side,#dedcd6 0 63%,#8e8c87 65% 67%,#55595b 69% 71%,#b4b7b8 73% 96%,transparent 98%)}
-#panel .foot:active{background:radial-gradient(circle closest-side,#c4c2bc 0 58%,#8e8c87 60% 62%,#55595b 64% 71%,#b4b7b8 73% 96%,transparent 98%)}
-/* memories */
-#cur{display:flex;align-items:center;gap:12px;margin-bottom:12px}
-#cur div{flex:1;min-width:0}#cur strong{display:block;font-size:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#cur small{font-size:13px}
-#list{height:380px;overflow:auto;border:1px solid var(--line);margin:12px 0}
-#list button{display:flex;gap:12px;width:100%;border:0;border-left:5px solid transparent;border-bottom:1px solid #2a3135;text-align:left;padding:8px 10px;font-weight:400}
-#list button.SYNCED{border-left-color:var(--good)}#list button.EDITED{border-left-color:var(--amber)}
-#list button.cur{background:#1e3a48}#list button:focus-visible{outline-offset:-2px}
-#list .n{color:var(--mute);width:34px;font-variant-numeric:tabular-nums}
-#list span:last-child{min-width:0}#list small{display:block;color:var(--mute)}
-table{border-collapse:collapse;font-size:14px;width:100%}td{padding:4px 10px 4px 0}td:first-child{font-weight:700;white-space:nowrap}
-#ccs{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px 18px}#ccs label{display:flex;justify-content:space-between;align-items:center;font-size:14px}#ccs input{width:66px}
-#modes{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px;margin:10px 0}#modes button{text-align:left;font-weight:500}#modes b{color:var(--hi);display:inline-block;width:48px}
-summary{cursor:pointer;font-weight:700}details[open] summary{margin-bottom:10px}
-pre{max-height:200px;overflow:auto;font-size:12px;background:#000;padding:8px;margin:8px 0 0;white-space:pre-wrap}
-dialog{background:var(--bar);color:var(--ink);border:1px solid var(--line);border-radius:2px;max-width:420px;width:calc(100% - 32px)}dialog::backdrop{background:#000a}
-dialog label{display:block;margin-bottom:12px}dialog input{display:block;width:100%;margin-top:4px}dialog li{margin-bottom:8px}
+button,select,input{font:inherit;color:inherit}
+button{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:7px 14px;cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button:disabled{opacity:.5;cursor:default}
+select,input[type=text],input[type=number]{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:6px 8px}
+.status{display:inline-flex;align-items:center;gap:6px;font-size:13px;border:1px solid var(--line);border-radius:999px;padding:5px 12px}
+.status i{width:9px;height:9px;border-radius:50%;background:#aaa}.status.on i{background:var(--good)}
+.notice{display:none;border-radius:10px;padding:10px 12px;margin-bottom:12px;background:#fff5e0;color:#6b4a0c;border:1px solid #f0d49a}
+.notice.show{display:block}
+@media (prefers-color-scheme:dark){.notice{background:#2c2413;color:#f0d49a;border-color:#5a4718}}
+.grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:14px}
+@media (max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+/* ---- the pedal: rendered artwork (tools/render_pedal.py) with the live parts on top, in units of 1/600 of its width ---- */
+@font-face{font-family:Panel;src:url(img/panel.woff2) format("woff2");font-weight:700}
+#wrap{container-type:inline-size;margin-bottom:14px}
+#panel{--u:calc(100cqw / 600);position:relative;height:calc(790 * var(--u));background:url(img/pedal_panel.webp) 0 0/100% 100%;border-radius:calc(16 * var(--u));box-shadow:0 14px 30px rgba(0,0,0,.35),0 3px 8px rgba(0,0,0,.3);user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+#panel>*{position:absolute;left:calc(var(--x) * var(--u));top:calc(var(--y) * var(--u));width:calc(var(--w) * var(--u));height:calc(var(--h) * var(--u));transform:translate(-50%,-50%)}
+#panel>output{width:auto;height:auto;font:700 calc(16 * var(--u))/1 Panel,"Arial Narrow",sans-serif;color:#131d25;white-space:pre;pointer-events:none}
+#panel button{border:0;padding:0;background:none;border-radius:50%;touch-action:manipulation}
+#panel .art{pointer-events:none;background:center/100% 100% no-repeat}
+#panel :focus-visible{outline:2px solid #fff;outline-offset:2px}
+.art::before,.knob::before,.foot::before,.push::before,#dial .k{content:"";position:absolute;background:center/100% 100% no-repeat;pointer-events:none}
+/* artwork reaches 1.45 radii out, for the shadows */
+.knob{border-radius:50%;touch-action:none;cursor:grab}.knob:active{cursor:grabbing}
+.knob::before{inset:-22.5%;background-image:url(img/pedal_knob.webp)}.knob.p::before{background-image:url(img/pedal_knob_small.webp)}
+.dot{position:absolute;border-radius:50%;background:#f7f6f3;box-shadow:0 0 0 calc(1 * var(--u)) rgba(0,0,0,.4);transform:translate(-50%,-50%);width:10%;height:10%}
+.foot::before{inset:-22.5%;background-image:url(img/pedal_foot.webp)}.foot:active::before{background-image:url(img/pedal_foot_down.webp)}
+#panel .push{border-radius:6px}.push::before{inset:0 calc(17 * var(--u));background-image:url(img/pedal_button.webp)}.push:active::before{background-image:url(img/pedal_button_down.webp)}
+.led{background-image:url(img/pedal_led_red.webp)!important}.led.g{background-image:url(img/pedal_led_green.webp)!important}.lit{background-image:url(img/pedal_bar_lit.webp)!important}
+.art:not(.on){visibility:hidden}
+#dial{touch-action:none;cursor:pointer;border-radius:8px}
+#dial .k{left:50%;top:50%;width:calc(136.3 * var(--u));height:calc(136.3 * var(--u));transform:translate(-50%,-50%);background-image:url(img/pedal_knob.webp)}
+#dial .dot{width:calc(9.4 * var(--u));height:calc(9.4 * var(--u))}#dial .mk{width:calc(5.8 * var(--u));height:calc(5.8 * var(--u));background:#fff;box-shadow:none}
+#dial b{position:absolute;font:700 calc(15 * var(--u))/1 Panel,"Arial Narrow",sans-serif;color:#fff;background:#131d25;padding:calc(1.5 * var(--u)) calc(4 * var(--u));border-radius:calc(3 * var(--u));white-space:pre}
+.pre-load{position:absolute;width:0;height:0;overflow:hidden;background:url(img/pedal_foot_down.webp),url(img/pedal_button_down.webp),url(img/pedal_led_red.webp),url(img/pedal_led_green.webp)}
+.desc{font-size:12.5px;color:var(--muted);margin-top:4px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{padding:4px 12px;font-size:13px}
+.chips button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.lbl{font-size:12px;color:var(--muted);margin:10px 0 4px}
+/* presets */
+.plist{max-height:430px;overflow:auto;border:1px solid var(--line);border-radius:10px}
+.pr{display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid var(--line);cursor:pointer;font-size:14px}
+.pr:last-child{border-bottom:0}
+.pr.cur{background:color-mix(in srgb,var(--accent) 14%,transparent)}
+.pr .n{width:38px;color:var(--muted);font-variant-numeric:tabular-nums}
+.pr .bar{width:4px;align-self:stretch;border-radius:2px;background:transparent}
+.pr .bar.s{background:var(--good)}.pr .bar.e{background:var(--amber)}
+.pr .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pr small{color:var(--muted);font-size:11.5px}
+pre.log{max-height:200px;overflow:auto;font:12px/1.4 ui-monospace,monospace;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;margin:8px 0 0;white-space:pre-wrap}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);max-width:420px}
+dialog::backdrop{background:rgba(0,0,0,.4)}
+footer{color:var(--muted);font-size:13px;text-align:center;margin:20px 0}
+.kofi{background:#ff5e5b;border-color:#ff5e5b;color:#fff}
+.pr.off{opacity:.55;cursor:default}
+table.guide{border-collapse:collapse;font-size:13.5px;width:100%}.guide td{padding:2px 10px 2px 0}.guide td:first-child{font-weight:700;white-space:nowrap;width:84px}.guide td:nth-child(2){color:var(--muted)}.guide td:last-child{text-align:right;padding:0;font-variant-numeric:tabular-nums}
+#ccs{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px 18px}#ccs label{display:flex;gap:6px;align-items:center;font-size:13.5px}#ccs span{color:var(--muted);font-size:12px;margin-right:auto}#ccs input{width:64px}
+#modes{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin-top:8px}#modes button{text-align:left;padding:5px 12px;font-size:13px}#modes b{display:inline-block;width:42px;color:var(--accent)}
+summary{cursor:pointer}details[open]>summary{margin-bottom:8px}
+#mode-note{display:flex;align-items:center;gap:12px}[hidden]{display:none!important}
+dialog{width:calc(100% - 32px)}dialog label{display:block;margin-bottom:10px}dialog input{display:block;width:100%;margin-top:4px}dialog li{margin-bottom:8px}
 </style>
 </head>
 <body>
+<div class="wrap">
 <header>
   <h1>MD-200 Control</h1>
-  <span id="state">Not connected</span>
-  <button id="connect" class="main">Connect MIDI</button>
+  <span class="status" id="status"><i></i><span id="state">Not connected</span></span>
+  <span class="grow"></span>
+  <button class="primary" id="connect">Connect pedal</button>
+  <div class="sub">Edit the BOSS MD-200 over MIDI – all 12 modes, the knobs and a preset library for its 127 memories.
+    Also as an <a href="https://github.com/jonsolberg/BossMD200-Control">Android app</a>.</div>
 </header>
-<div class="note" id="nomidi" hidden>This browser has no MIDI access. Use Chrome or Edge on a computer, or Chrome on Android. You can still build a library here.</div>
-<div class="note" id="mode-note" hidden><span></span><button class="main" id="mode-done">Done</button></div>
-<main>
-  <div id="wrap"><div id="panel">
-    <svg id="disp" viewBox="0 0 140 84" role="img" style="--x:121;--y:115"></svg>
-    <span style="--x:263;--y:50;--s:19">RATE</span><div class="knob" data-k="rate" style="--x:263;--y:115"></div><output data-v="rate" style="--x:263;--y:177;--s:16"></output>
-    <span style="--x:390;--y:50;--s:19">DEPTH</span><div class="knob" data-k="depth" style="--x:390;--y:115"></div><output data-v="depth" style="--x:390;--y:177;--s:16"></output>
-    <span style="--x:516;--y:50;--s:19">E. LEVEL</span><div class="knob" data-k="level" style="--x:516;--y:115"></div><output data-v="level" style="--x:516;--y:177;--s:16"></output>
-    <svg id="dial" viewBox="-123 -85 246 170" tabindex="0" role="slider" aria-label="MODE" aria-valuemin="1" aria-valuemax="12" style="--x:118;--y:278"></svg>
-    <i class="rule" style="--x:301;--y:202"></i><span style="--x:399;--y:202;--s:17">PARAM</span><i class="rule" style="--x:497;--y:202"></i>
-    <span data-p="1" style="--x:285;--y:225;--s:15"></span><div class="knob p" data-k="param1" style="--x:285;--y:274"></div><output data-v="param1" style="--x:285;--y:330;--s:16"></output>
-    <span data-p="2" style="--x:401;--y:225;--s:15"></span><div class="knob p" data-k="param2" style="--x:401;--y:274"></div><output data-v="param2" style="--x:401;--y:330;--s:16"></output>
-    <span data-p="3" style="--x:517;--y:225;--s:15"></span><div class="knob p" data-k="param3" style="--x:517;--y:274"></div><output data-v="param3" style="--x:517;--y:330;--s:16"></output>
-    <span style="--x:97;--y:378;--s:16">TAP DIVISION</span><button class="push" id="tapdiv" aria-label="TAP DIVISION" title="TAP DIVISION can only be set on the pedal" style="--x:97;--y:408"></button>
-    <span style="--x:164;--y:384;--s:12">1/1</span><i class="lamp" style="--x:164;--y:408"></i>
-    <span style="--x:191;--y:384;--s:12">1/2</span><i class="lamp" style="--x:191;--y:408"></i>
-    <span style="--x:218;--y:384;--s:12">1/4</span><i class="lamp" style="--x:218;--y:408"></i>
-    <span style="--x:245;--y:384;--s:12">1/8</span><i class="lamp" style="--x:245;--y:408"></i>
-    <span style="--x:272;--y:384;--s:12">TRI</span><i class="lamp" style="--x:272;--y:408"></i>
-    <span style="--x:360;--y:378;--s:16">MEMORY</span><button class="push" id="mem" aria-label="MEMORY: next, hold to store" style="--x:360;--y:408"></button><span style="--x:360;--y:433;--s:11">(STORE: HOLD)</span>
-    <span style="--x:427;--y:384;--s:12">MAN</span><i class="lamp g" data-l="0" style="--x:427;--y:408"></i>
-    <span style="--x:454;--y:384;--s:15">1</span><i class="lamp" data-l="1" style="--x:454;--y:408"></i>
-    <span style="--x:481;--y:384;--s:15">2</span><i class="lamp" data-l="2" style="--x:481;--y:408"></i>
-    <span style="--x:508;--y:384;--s:15">3</span><i class="lamp" data-l="3" style="--x:508;--y:408"></i>
-    <span style="--x:535;--y:384;--s:15">4</span><i class="lamp" data-l="4" style="--x:535;--y:408"></i>
-    <i class="step" style="--x:300;--y:490"></i>
-    <span style="--x:107;--y:586;--s:25">ON/OFF</span><i class="bar" id="fxbar" style="--x:107;--y:615"></i><button class="foot" id="fx" aria-label="ON/OFF" style="--x:107;--y:692"></button>
-    <span style="--x:494;--y:571;--s:25">MEMORY/&#10;TAP</span><i class="bar on" id="tapbar" style="--x:494;--y:615"></i><button class="foot" id="tap" aria-label="MEMORY/TAP" style="--x:494;--y:692"></button>
-  </div></div>
-  <div class="side">
-    <section>
-      <div id="cur"><button id="prev" aria-label="Previous memory">◀</button><div><strong></strong><small></small></div><button id="next" aria-label="Next memory">▶</button></div>
-      <div class="row"><button class="main" id="store">Store</button><button id="revert">Revert</button><button id="save">Save to pedal</button><button id="send">Send all</button></div>
-      <div id="list"></div>
-      <p class="hint">Green = saved in the pedal, amber = only here. Everything is kept in this browser; backups also open in the Android app.</p>
-      <div class="row"><button id="exp">Export backup</button><button id="imp">Import</button><input type="file" id="file" accept=".json,application/json" hidden></div>
-    </section>
-    <section><h2><label>Mode <select id="mname"></select></label></h2><table id="guide"></table></section>
-    <section id="ports" hidden><h2>MIDI</h2>
-      <div class="row"><label>Output <select id="out"></select></label><label>Input <select id="in"></select></label><label>Channel <select id="ch"></select></label></div>
-      <p class="hint" style="margin-top:10px">Connect the interface to the pedal's MIDI jacks. Its USB port is only for updates.</p></section>
-    <section><h2>Mode memories</h2>
-      <p><label><input type="checkbox" id="mm"> Change MODE from here</label></p>
-      <p class="hint">The MD-200 has no MIDI message for MODE, but recalling a memory changes it. Give up 12 memories, one saved in each mode, and the editor recalls the right one and sends the knobs on top. Off: you turn MODE on the pedal yourself.</p>
-      <div id="mmset" hidden><label>First memory <input type="number" id="mb" min="1" max="116"></label>
-        <p class="hint" style="margin-top:10px">Once, for each: turn MODE on the pedal, hold MEMORY until Wrt shows, turn RATE to the memory, hold MEMORY again. This overwrites those memories in the pedal. Click one to check it.</p>
-        <div id="modes"></div></div></section>
-    <section><h2>Expression</h2><input type="range" id="ex" min="0" max="127" value="0" style="width:100%" aria-label="Expression">
-      <div class="row"><button data-press="CTL1">CTL 1</button><button data-press="CTL2">CTL 2</button></div></section>
-    <section><details><summary>Control change numbers</summary><p class="hint">Factory defaults. Change them only if you changed them in the pedal's menu (1–31 and 64–95).</p><div id="ccs"></div></details></section>
-    <section><details><summary>MIDI monitor</summary><pre id="log"></pre></details></section>
-    <section><h2>About</h2><p class="hint">© 2026 Jon Solberg. Free and open source (GNU GPL v3). Not affiliated with BOSS or Roland.</p>
-      <div class="row"><a class="key" href="https://github.com/jonsolberg/BossMD200-Control">Source and Android app</a><a class="key" href="https://jonsolberg.se:8080/">More apps and games</a><a class="key main" href="https://ko-fi.com/jonsolberg">Support me on Ko-fi</a></div></section>
+
+<div class="notice show" id="nomidi" hidden><b>This browser can't talk to MIDI devices.</b> Use Chrome, Edge or Opera on a computer,
+  or Chrome on Android with a USB OTG cable. You can still plan presets here and export them to a file.</div>
+<div class="notice show" id="mode-note" hidden><span></span><button id="mode-done">Done</button></div>
+
+<div class="card" id="ports" hidden>
+  <div class="row">
+    <label>Output <select id="out"></select></label>
+    <label>Input <select id="in"></select></label>
+    <label>Channel <select id="ch"></select></label>
+    <label><input type="checkbox" id="follow"> Follow the pedal</label>
   </div>
-</main>
-<dialog id="dlg"><form method="dialog"><h2></h2><div class="body"></div><div class="row" style="justify-content:flex-end"></div></form></dialog>
+  <div class="desc">Connect the interface to the pedal's MIDI jacks; its USB port is only for updates. To follow the knobs, connect MIDI OUT too.</div>
+</div>
+
+<div class="grid">
+<div>
+  <div id="wrap"><div id="panel">
+    <svg id="disp" viewBox="0 0 146 88" role="img" style="--x:121;--y:122;--w:146;--h:88"></svg>
+    <div class="knob" data-k="rate" style="--x:263;--y:122;--w:98;--h:98"></div><output data-v="rate" style="--x:263;--y:181"></output>
+    <div class="knob" data-k="depth" style="--x:390;--y:122;--w:98;--h:98"></div><output data-v="depth" style="--x:390;--y:181"></output>
+    <div class="knob" data-k="level" style="--x:516;--y:122;--w:98;--h:98"></div><output data-v="level" style="--x:516;--y:181"></output>
+    <div id="dial" tabindex="0" role="slider" aria-label="MODE" aria-valuemin="1" aria-valuemax="12" style="--x:120;--y:274;--w:240;--h:172"></div>
+    <output data-p="1" style="--x:285;--y:223"></output><div class="knob p" data-k="param1" style="--x:285;--y:272;--w:78;--h:78"></div><output data-v="param1" style="--x:285;--y:320"></output>
+    <output data-p="2" style="--x:401;--y:223"></output><div class="knob p" data-k="param2" style="--x:401;--y:272;--w:78;--h:78"></div><output data-v="param2" style="--x:401;--y:320"></output>
+    <output data-p="3" style="--x:517;--y:223"></output><div class="knob p" data-k="param3" style="--x:517;--y:272;--w:78;--h:78"></div><output data-v="param3" style="--x:517;--y:320"></output>
+    <button class="push" id="tapdiv" aria-label="TAP DIVISION" title="TAP DIVISION can only be set on the pedal" style="--x:97;--y:406;--w:110;--h:76"></button>
+    <button class="push" id="mem" aria-label="MEMORY: next preset, hold to store" title="Next preset, hold to store" style="--x:360;--y:406;--w:110;--h:76"></button>
+    <i class="art led g" data-l="0" style="--x:427;--y:406;--w:34;--h:34"></i>
+    <i class="art led" data-l="1" style="--x:454;--y:406;--w:34;--h:34"></i>
+    <i class="art led" data-l="2" style="--x:481;--y:406;--w:34;--h:34"></i>
+    <i class="art led" data-l="3" style="--x:508;--y:406;--w:34;--h:34"></i>
+    <i class="art led" data-l="4" style="--x:535;--y:406;--w:34;--h:34"></i>
+    <i class="art lit" id="fxbar" style="--x:107;--y:618;--w:160;--h:54"></i><button class="foot" id="fx" aria-label="ON/OFF" style="--x:107;--y:694;--w:88;--h:88"></button>
+    <i class="art lit on" id="tapbar" style="--x:494;--y:618;--w:160;--h:54"></i><button class="foot" id="tap" aria-label="MEMORY/TAP" style="--x:494;--y:694;--w:88;--h:88"></button>
+    <i class="pre-load"></i>
+  </div></div>
+
+  <div class="card">
+    <h2 id="gname"></h2>
+    <table class="guide" id="guide"></table>
+    <div class="desc">Drag a knob up or right, or use the wheel or arrow keys. Double-click to centre it. Click or drag on the dial to pick a mode.</div>
+  </div>
+
+  <div class="card">
+    <h2>More settings</h2>
+    <div class="lbl">Mode</div><select id="mname" aria-label="Mode"></select>
+    <div id="types"></div>
+    <div class="lbl">Expression</div><input type="range" id="ex" min="0" max="127" value="0" style="width:100%" aria-label="Expression">
+    <div class="lbl">External switches</div><div class="row"><button data-press="CTL1">CTL 1</button><button data-press="CTL2">CTL 2</button></div>
+    <div class="lbl">Mode memories</div>
+    <label><input type="checkbox" id="mm"> Change MODE from here</label>
+    <div class="desc">MIDI can't turn the MODE knob, but recalling a memory changes the mode. Give up 12 memories, one saved in each mode, and the editor recalls the right one and sends the knobs on top. When off, you turn MODE yourself.</div>
+    <div id="mmset" hidden>
+      <div class="lbl">First of the 12 memories</div><input type="number" id="mb" min="1" max="116" aria-label="First mode memory">
+      <div class="desc">Once for each: turn MODE on the pedal, hold MEMORY until Wrt shows, turn RATE to the memory, hold MEMORY again. This overwrites those memories in the pedal. Click one to check it.</div>
+      <div id="modes"></div>
+    </div>
+    <details style="margin-top:12px"><summary>Control change numbers</summary><div class="desc" style="margin-bottom:8px">Factory defaults. Change them only if you changed them in the pedal's menu (1–31 and 64–95).</div><div id="ccs"></div></details>
+  </div>
+</div>
+
+<div>
+  <div class="card">
+    <h2>Presets</h2>
+    <div class="row" id="cur" style="margin-bottom:10px"><button id="prev" aria-label="Previous preset">‹</button><b style="flex:1;min-width:0"><span id="cname"></span><small id="cstate" style="display:block;font-weight:400;font-size:12.5px"></small></b><button id="next" aria-label="Next preset">›</button></div>
+    <div class="row" style="margin-bottom:10px"><button class="primary" id="store">Store</button><button id="revert">Revert</button><button id="save">Save to pedal</button><button id="send">Send all</button></div>
+    <div class="plist" id="list"></div>
+    <div class="desc">Green = stored in the pedal, amber = only here. Click a preset to load it.</div>
+    <div class="row" style="margin-top:10px"><button id="exp">Export backup</button><button id="imp">Import</button><input type="file" id="file" accept=".json,application/json" hidden></div>
+    <div class="desc">Backups are the same JSON files as the Android app's <i>Settings → Backup</i>.</div>
+  </div>
+
+  <div class="card">
+    <h2>About</h2>
+    <div>MD-200 Control · © 2026 Jon Solberg · free and open source (GNU GPL v3).</div>
+    <div class="desc">An independent project, not affiliated with BOSS or Roland. Settings and presets are kept in this browser.</div>
+    <div class="row" style="margin-top:10px"><a href="https://jonsolberg.se:8080/">jonsolberg.se – more apps and games</a> · <a href="https://github.com/jonsolberg/BossMD200-Control">Source and help on GitHub</a></div>
+    <div class="row" style="margin-top:10px"><a class="kofi" href="https://ko-fi.com/jonsolberg" style="text-decoration:none;border-radius:999px;padding:7px 14px">❤️ Support me on Ko-fi</a></div>
+    <details style="margin-top:10px"><summary>MIDI log</summary><pre class="log" id="log"></pre></details>
+  </div>
+</div>
+</div>
+
+<footer>Works in Chrome, Edge and Opera, and in Chrome on Android. Needs MD-200 firmware 1.13 or newer.</footer>
+</div>
+<dialog id="dlg"><form method="dialog"><h3 style="margin-top:0"></h3><div class="body"></div><div class="row" style="justify-content:flex-end;margin-top:14px"></div></form></dialog>
+
 <script>
 'use strict';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
@@ -181,9 +233,9 @@ const SEEDS = [['Wide Chorus', snd(0, 38, 72, 76, 80, 20, 110)], ['Slow Flange',
 const readCc = o => Object.fromEntries(Object.keys(CTL).map(c => [c, validCc(o && o[c]) ? o[c] : CTL[c][2]]));
 let saved = {}; try { saved = JSON.parse(localStorage.getItem('md200')) || {}; } catch (e) { /* storage blocked */ }
 const S = { presets: readPresets(saved.presets || SEEDS), current: num(saved.current, 5, 0, 127), channel: num(saved.channel, 0, 0, 15), cc: readCc(saved.cc),
-  mm: !!saved.mm, base: num(saved.base, MAXBASE, 1, MAXBASE), sound: null, on: true, pending: null, pedalMode: null };
+  mm: !!saved.mm, follow: saved.follow !== false, base: num(saved.base, MAXBASE, 1, MAXBASE), sound: null, on: true, pending: null, pedalMode: null };
 S.sound = saved.sound ? readSound(saved.sound) : { ...(S.presets[S.current].sound || SEEDS[0].sound) };
-function keep() { try { localStorage.setItem('md200', JSON.stringify({ presets: S.presets.filter(p => p.sound), current: S.current, channel: S.channel, cc: S.cc, mm: S.mm, base: S.base, sound: S.sound })); } catch (e) { /* storage blocked */ } }
+function keep() { try { localStorage.setItem('md200', JSON.stringify({ presets: S.presets.filter(p => p.sound), current: S.current, channel: S.channel, cc: S.cc, mm: S.mm, follow: S.follow, base: S.base, sound: S.sound })); } catch (e) { /* storage blocked */ } }
 const reserved = n => S.mm && n >= S.base && n < S.base + 12 ? n - S.base : null;
 const storable = n => Number.isInteger(n) && n >= 1 && n < SLOTS && reserved(n) === null;
 
@@ -203,7 +255,7 @@ async function sendAll(settle = 0) {
 function receive(e) {
   const [st, a, b] = e.data; if (st >= 0xF0) return; const type = st & 0xF0, now = Date.now();
   if (type === 0xB0) log(`← ch${(st & 15) + 1} CC ${a} = ${b}`); else if (type === 0xC0) log(`← ch${(st & 15) + 1} PC ${a} (${label(a)})`);
-  if ((st & 15) !== S.channel) return;
+  if (!S.follow || (st & 15) !== S.channel) return;
   if (type === 0xB0 && now - (sentAt[a] || 0) > 400) {   // ignore echoes of what we just sent
     const c = Object.keys(S.cc).find(x => S.cc[x] === a), k = KN.find(x => KEYS[x] === c);
     if (k) S.sound = { ...S.sound, [k]: b }; else if (c === 'EFFECT') S.on = b >= 64; else if (c === 'EXP') $('#ex').value = b; else return;
@@ -228,58 +280,58 @@ function ports() {
 function pick() {
   const o = access.outputs.get($('#out').value) || null; if (o !== out) S.pedalMode = null; out = o;
   if (inp) inp.onmidimessage = null; inp = access.inputs.get($('#in').value) || null; if (inp) inp.onmidimessage = receive;
-  $('#state').textContent = out ? out.name : 'No MIDI output found'; $('#state').classList.toggle('on', !!out); draw();
+  $('#state').textContent = out ? 'Connected: ' + out.name : 'No MIDI output'; $('#connect').textContent = out ? 'Refresh' : 'Connect pedal'; $('#status').classList.toggle('on', !!out); draw();
 }
 
 /* ---- drawing ---- */
-const knobSvg = (a, r = 50) => { const t = a * Math.PI / 180, x = 50 + 28 * Math.cos(t), y = 50 + 28 * Math.sin(t);
-  return `<circle cx="50" cy="53" r="48" opacity=".28"/><circle cx="50" cy="50" r="48" fill="#17191b"/><circle cx="50" cy="50" r="45" fill="none" stroke="#4a4f53" stroke-width="1.5"/>`
-    + `<foreignObject x="12" y="12" width="76" height="76"><div xmlns="http://www.w3.org/1999/xhtml" style="width:76px;height:76px;border-radius:50%;background:conic-gradient(#c9ccce,#8a8e91,#dadcdd,#7f8386,#cdd0d1,#8d9194,#d5d7d8,#85898c,#c9ccce)"></div></foreignObject>`
-    + `<circle cx="${x}" cy="${y}" r="6.8" fill="#3a3e41"/><circle cx="${x}" cy="${y}" r="5.2" fill="#fff"/>`; };
 const SEG = { 0: 63, 1: 6, 2: 91, 3: 79, 4: 102, 5: 109, 6: 125, 7: 7, 8: 127, 9: 111, '-': 64, M: 55, A: 119, N: 84 };
 function display(t) {
   const cells = []; for (const c of t) if (c === '.' && cells.length) cells[cells.length - 1][1] = 1; else cells.push([SEG[c] || 0, 0]);
   while (cells.length < 3) cells.unshift([0, 0]);
   const L = [[0, 0, 24, 0], [24, 0, 24, 23], [24, 23, 24, 46], [0, 46, 24, 46], [0, 23, 0, 46], [0, 0, 0, 23], [0, 23, 24, 23]];
-  $('#disp').innerHTML = `<title>Display: ${t}</title>` + cells.map(([b, d], i) => `<g transform="translate(${24 + i * 35} 19) skewX(-5)" stroke-width="4.6">` +
-    L.map(([a, y, c, e], j) => { const h = y === e ? 3.2 : 0, v = h ? 0 : 3.2; return `<line x1="${a + h}" y1="${y + v}" x2="${c - h}" y2="${e - v}" stroke="${b >> j & 1 ? '#ff3022' : '#301214'}"/>`; }).join('') +
-    `<circle cx="30" cy="46" r="2.6" fill="${d ? '#ff3022' : '#301214'}"/></g>`).join('');
+  $('#disp').innerHTML = `<title>Display: ${t}</title>` + cells.map(([b, d], i) => `<g transform="translate(${28 + i * 35} 21) skewX(-5)" stroke-width="4.6">` +
+    L.map(([a, y, c, e], j) => { const h = y === e ? 3.2 : 0, v = h ? 0 : 3.2; return `<line x1="${a + h}" y1="${y + v}" x2="${c - h}" y2="${e - v}" stroke="${b >> j & 1 ? '#ff3b2b' : '#26100f'}" ${b >> j & 1 ? 'style="filter:drop-shadow(0 0 2.5px rgba(255,59,43,.7))"' : ''}/>`; }).join('') +
+    `<circle cx="30" cy="46" r="2.6" fill="${d ? '#ff3b2b' : '#26100f'}"/></g>`).join('');
 }
 let turning = null;
 /* names as printed round the dial: x, y from its centre, and which way the text runs */
-const NAMES = [['CHORUS', 0, -68, 0], ['CE-1|CHORUS', 38, -57, 1], ['FLANGER', 57, -28, 1], ['PHASER', 62, 0, 1], ['VINTAGE|PHASER', 57, 27, 1], ['CLASSIC VIBE', 36, 53, 1],
-  ['VIBRATO', 0, 70, 0], ['TREMOLO', -36, 53, -1], ['ROTARY', -57, 28, -1], ['AUTO|WAH', -62, 0, -1], ['SLICER', -57, -28, -1], ['OVERTONE', -36, -53, -1]];
+const NAMES = [['CHORUS', 0, -72, 0], ['CE-1\nCHORUS', 36, -59, 1], ['FLANGER', 56, -30, 1], ['PHASER', 61, 0, 1], ['VINTAGE\nPHASER', 56, 29, 1], ['CLASSIC VIBE', 35, 57, 1],
+  ['VIBRATO', 0, 74, 0], ['TREMOLO', -35, 57, -1], ['ROTARY', -56, 30, -1], ['AUTO\nWAH', -61, 0, -1], ['SLICER', -56, -30, -1], ['OVERTONE', -35, -57, -1]];
+const U = v => `calc(${v.toFixed(2)} * var(--u))`;
 function drawDial() {
-  const el = $('#dial'); let s = `<g transform="translate(-48 -48) scale(.96)">${knobSvg(-90 + 30 * S.sound.mode)}</g>`;
-  NAMES.forEach(([t, x, y, side], i) => { const a = (-90 + 30 * i) * Math.PI / 180, on = i === S.sound.mode, l = t.split('|');
-    s += `<circle cx="${54 * Math.cos(a)}" cy="${54 * Math.sin(a)}" r="2.6" fill="${on ? '#fff' : '#0c161c'}"/><text class="${on ? 'on' : ''}" text-anchor="${['end', 'middle', 'start'][side + 1]}">`
-      + l.map((w, j) => `<tspan x="${x}" y="${y + 4.8 + (j - (l.length - 1) / 2) * 13}">${w}</tspan>`).join('') + '</text>'; });
-  el.innerHTML = s; const t = el.querySelector('text.on'), b = t.getBBox(), k = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
-  Object.entries({ x: b.x - 3, y: b.y, width: b.width + 6, height: b.height, fill: '#0c161c' }).forEach(q => k.setAttribute(...q)); t.before(k);
-  el.setAttribute('aria-valuenow', S.sound.mode + 1); el.setAttribute('aria-valuetext', MODES[S.sound.mode][0]);
+  const m = S.sound.mode, a = (-90 + 30 * m) * Math.PI / 180, c = Math.cos(a), n = Math.sin(a), [t, x, y, side] = NAMES[m];
+  // the chosen name is lit on top of its print; 4 units of padding on each side
+  $('#dial').innerHTML = `<i class="k"></i><i class="dot" style="left:${U(120 + 26.3 * c)};top:${U(86 - 4.7 + 26.3 * n)}"></i><i class="dot mk" style="left:${U(120 + 53 * c)};top:${U(86 + 53 * n)}"></i>`
+    + `<b style="left:${U(120 + x - side * 4)};top:${U(86 + y)};transform:translate(${-50 + 50 * side}%,-50%);text-align:${side < 0 ? 'right' : 'left'}">${t}</b>`;
+  $('#dial').setAttribute('aria-valuenow', m + 1); $('#dial').setAttribute('aria-valuetext', MODES[m][0]);
 }
 function draw(list) {
   const s = S.sound, p = S.presets[S.current], ed = p.sound && !same(p.sound, s);
   $$('.knob').forEach(el => { const k = el.dataset.k, i = knobInfo(k), v = s[k];
-    el.innerHTML = `<svg viewBox="0 0 100 100">${knobSvg(135 + 270 * v / 127)}</svg>`; $(`[data-v=${k}]`).textContent = valueText(k);
+    const a = (125 + 290 * v / 127) * Math.PI / 180, sm = k[0] === 'p', q = sm ? 32.5 : 28;
+    el.innerHTML = `<i class="dot" style="left:${50 + q * Math.cos(a)}%;top:${50 - (sm ? 6.5 : 5) + q * Math.sin(a)}%${sm ? ';width:11.5%;height:11.5%' : ''}"></i>`; $(`[data-v=${k}]`).textContent = valueText(k);
     el.setAttribute('aria-label', i[0] + ', ' + i[1]); el.setAttribute('aria-valuenow', v); el.setAttribute('aria-valuetext', valueText(k)); });
   display(turning ? String(pct(s[turning])) : label(S.current)); drawDial();
-  $$('[data-p]').forEach(e => { e.textContent = e.dataset.p + ' ' + knobInfo('param' + e.dataset.p)[0]; }); $$('[data-l]').forEach(e => e.classList.toggle('on', +e.dataset.l === S.current));
+  $$('[data-p]').forEach(e => { e.textContent = e.dataset.p + '  ' + knobInfo('param' + e.dataset.p)[0]; }); $$('[data-l]').forEach(e => e.classList.toggle('on', +e.dataset.l === S.current));
   $('#fxbar').classList.toggle('on', S.on); $('#fx').setAttribute('aria-pressed', S.on);
   $('#mode-note').hidden = S.pending === null || !out; if (S.pending !== null) $('#mode-note span').textContent = `Turn MODE on the pedal to ${MODES[S.pending][0]}`;
-  $('#cur strong').textContent = !S.current ? 'Manual' : p.sound ? `${S.current}  ${p.name || 'Untitled'}` : `${S.current}  Empty`;
-  const st = !S.current ? ["The panel's own knobs", 'mute'] : ed ? ['Changed', 'amber'] : p.sync === 'SYNCED' ? ['Saved in the pedal', 'good'] : p.sound ? ['Only here', 'amber'] : ['Store the current sound here', 'mute'];
-  $('#cur small').textContent = st[0]; $('#cur small').style.color = `var(--${st[1]})`;
+  $('#cname').textContent = !S.current ? 'Manual' : p.sound ? `${S.current}  ${p.name || 'Untitled'}` : `${S.current}  Empty`;
+  const st = !S.current ? ["The panel's own knobs", 'muted'] : ed ? ['Modified', 'amber'] : p.sync === 'SYNCED' ? ['In the pedal', 'good'] : p.sound ? ['Only here', 'amber'] : ['Empty', 'muted'];
+  $('#cstate').textContent = st[0]; $('#cstate').style.color = `var(--${st[1]})`;
   $('#revert').hidden = !ed; $('#save').hidden = ed || !p.sound || p.sync === 'SYNCED'; $('#save').disabled = $('#send').disabled = !out;
-  $('#mname').value = s.mode; $('#guide').innerHTML = KN.map(k => { const i = knobInfo(k); return `<tr><td>${i[0]}</td><td>${i[1]}</td><td>${valueText(k)}</td></tr>`; }).join('');
-  if (list) drawList(); else $$('#list button').forEach(b => b.classList.toggle('cur', +b.dataset.n === S.current));
+  $('#mname').value = s.mode; $('#gname').textContent = MODES[s.mode][0] + ' knobs';
+  $('#guide').innerHTML = KN.map(k => { const i = knobInfo(k); return `<tr><td>${k[0] === 'p' ? 'PARAM ' + k[5] : i[0]}</td><td>${i[1]}</td><td>${valueText(k)}</td></tr>`; }).join('');
+  if (list) drawList(); else $$('#list .pr').forEach(b => b.classList.toggle('cur', +b.dataset.n === S.current));
+  $('#types').innerHTML = ['param1', 'param2', 'param3'].filter(k => knobInfo(k)[2]).map(k => { const [, name, o] = knobInfo(k); return `<div class="lbl">${name}</div><div class="chips">` + o.map((t, i) => `<button data-t="${k}" data-val="${Math.floor((2 * i + 1) * 64 / o.length)}" class="${valueText(k) === t ? 'on' : ''}">${t}</button>`).join('') + '</div>'; }).join('');
 }
 function drawList() {
-  $('#list').innerHTML = S.presets.map(p => { const n = p.number, m = reserved(n);
-    return `<button data-n="${n}" class="${m !== null ? '' : p.sync} ${n === S.current ? 'cur' : ''}" ${m !== null ? 'disabled' : ''}><span class="n">${n || 'MAN'}</span><span>${m !== null ? MODES[m][0] + ' (mode memory)' : !n ? 'Manual' : p.sound ? `${esc(p.name || 'Untitled')}<small>${summary(p.sound)}</small>` : '—'}</span></button>`; }).join('');
+  $('#list').innerHTML = S.presets.map(p => { const n = p.number, m = reserved(n), bar = m !== null ? '' : p.sync === 'SYNCED' ? 's' : p.sync === 'EDITED' ? 'e' : '';
+    const text = m !== null ? `${MODES[m][0]} <small>(mode memory)</small>` : !n ? "Manual<br><small>The panel's own knobs</small>" : p.sound ? `${esc(p.name || 'Untitled')}<br><small>${summary(p.sound)}</small>` : '<small>empty</small>';
+    return `<div class="pr ${n === S.current ? 'cur' : ''} ${m !== null ? 'off' : ''}" data-n="${n}"><span class="bar ${bar}"></span><span class="n">${n ? String(n).padStart(3, '0') : 'MAN'}</span><span class="nm">${text}</span></div>`; }).join('');
+  $('#follow').checked = S.follow;
   $('#mm').checked = S.mm; $('#mmset').hidden = !S.mm; $('#mb').value = S.base; $('#ch').value = S.channel;
   $('#modes').innerHTML = MODES.map((m, i) => `<button data-m="${i}"><b>${label(S.base + i)}</b>${m[0]}</button>`).join('');
-  $('#ccs').innerHTML = Object.entries(CTL).map(([c, d]) => `<label>${d[0]} <span class="hint">${d[1]}</span><input type="number" data-c="${c}" min="1" max="95" value="${S.cc[c]}"></label>`).join('');
+  $('#ccs').innerHTML = Object.entries(CTL).map(([c, d]) => `<label>${d[0]} <span>${d[1]}</span><input type="number" data-c="${c}" min="1" max="95" value="${S.cc[c]}"></label>`).join('');
 }
 const change = () => { keep(); draw(true); };
 
@@ -297,8 +349,8 @@ $$('.knob').forEach(el => { const k = el.dataset.k; let at = null, end;
   el.onkeydown = e => { const d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 10, PageDown: -10 }[e.key]; if (d) { e.preventDefault(); nudge(d); } };
 });
 { const el = $('#dial'); let down = false;
-  const at = e => { const b = el.getBoundingClientRect(), u = b.width / 246, x = (e.clientX - b.left - b.width / 2) / u, y = (e.clientY - b.top - b.height / 2) / u, d = x * x + y * y; if (d < 80) return;
-    if (d < 58 * 58) return setMode(Math.round(((Math.atan2(y, x) * 180 / Math.PI + 450) % 360) / 30) % 12);
+  const at = e => { const b = el.getBoundingClientRect(), u = b.width / 240, x = (e.clientX - b.left - b.width / 2) / u, y = (e.clientY - b.top - b.height / 2) / u, d = x * x + y * y; if (d < 80) return;
+    if (d < 57 * 57) return setMode(Math.round(((Math.atan2(y, x) * 180 / Math.PI + 450) % 360) / 30) % 12);
     const far = ([, nx, ny, side]) => (nx + side * 30 - x) ** 2 * .3 + (ny - y) ** 2;   // on the names: the nearest one
     setMode(NAMES.reduce((best, n, i) => far(n) < far(NAMES[best]) ? i : best, 0)); };
   el.onpointerdown = e => { down = true; el.setPointerCapture(e.pointerId); at(e); }; el.onpointermove = e => { if (down) at(e); }; el.onpointerup = el.onpointercancel = () => { down = false; };
@@ -326,27 +378,27 @@ function select(n) {
   keep(); draw();
 }
 const step = d => { let n = S.current; do n = (n + d + SLOTS) % SLOTS; while (reserved(n) !== null); select(n); };
-$('#prev').onclick = () => step(-1); $('#next').onclick = () => step(1); $('#list').onclick = e => { const b = e.target.closest('button'); if (b) select(+b.dataset.n); };
+$('#prev').onclick = () => step(-1); $('#next').onclick = () => step(1); $('#list').onclick = e => { const b = e.target.closest('.pr'); if (b) select(+b.dataset.n); };
 $('#revert').onclick = () => { S.sound = { ...S.presets[S.current].sound }; keep(); draw(); sendAll(); }; $('#send').onclick = () => sendAll();
 $('#mode-done').onclick = () => { S.pedalMode = S.sound.mode; sendAll(); };
 function ask(title, body, buttons) {
-  const d = $('#dlg'); d.querySelector('h2').textContent = title; d.querySelector('.body').innerHTML = body; d.returnValue = '';
-  d.querySelector('.row').innerHTML = buttons.map(([v, t]) => `<button value="${v}" class="${v === 'ok' ? 'main' : ''}">${t}</button>`).join(''); d.showModal();
+  const d = $('#dlg'); d.querySelector('h3').textContent = title; d.querySelector('.body').innerHTML = body; d.returnValue = '';
+  d.querySelector('.row').innerHTML = buttons.map(([v, t]) => `<button value="${v}" class="${v === 'ok' ? 'primary' : ''}">${t}</button>`).join(''); d.showModal();
   return new Promise(r => d.addEventListener('close', () => r(d.returnValue === 'ok'), { once: true }));
 }
 $('#store').onclick = async () => {
   const free = S.presets.find(p => storable(p.number) && !p.sound), n0 = storable(S.current) ? S.current : free ? free.number : 5;
-  if (!await ask('Store sound', `<label>Memory 1–127<input type="number" id="sn" min="1" max="127" value="${n0}"></label><label>Name<input type="text" id="nm" maxlength="40" value="${esc(S.presets[n0].name)}"></label>`, [['no', 'Cancel'], ['ok', 'Store']])) return;
-  const n = +$('#sn').value; if (!storable(n)) { await ask('Not stored', '<p>Choose a free memory from 1 to 127.</p>', [['ok', 'OK']]); return; }
+  if (!await ask('Store preset', `<label>Number (1–127)<input type="number" id="sn" min="1" max="127" value="${n0}"></label><label>Name<input type="text" id="nm" maxlength="40" value="${esc(S.presets[n0].name)}"></label>`, [['no', 'Cancel'], ['ok', 'Store']])) return;
+  const n = +$('#sn').value; if (!storable(n)) { await ask('Not stored', '<p>Choose a free number from 1 to 127.</p>', [['ok', 'OK']]); return; }
   S.presets[n] = { number: n, name: $('#nm').value.trim(), sound: { ...S.sound }, sync: 'EDITED' }; S.current = n; change();
 };
 $('#save').onclick = async () => {
   const n = S.current; if (!S.on) { S.on = true; cc('EFFECT', 127); } await sendAll();
   if (S.pending !== null) { if (!await ask('Set MODE', `<p>Turn MODE on the pedal to <b>${MODES[S.pending][0]}</b>.</p>`, [['no', 'Cancel'], ['ok', 'Done']])) return; S.pedalMode = S.sound.mode; await sendAll(); }
-  if (await ask(`Save to memory ${n}`, `<ol><li>Hold MEMORY until the display shows Wrt.</li><li>Turn RATE until it shows <b>${label(n)}</b>.</li><li>Hold MEMORY again to write it.</li></ol>`, [['no', 'Cancel'], ['ok', 'Saved']])) { S.presets[n].sync = 'SYNCED'; change(); }
+  if (await ask(`Save preset ${n} into the pedal`, `<ol><li>Hold MEMORY until the display shows Wrt.</li><li>Turn RATE until it shows <b>${label(n)}</b>.</li><li>Hold MEMORY again to write it.</li></ol>`, [['no', 'Cancel'], ['ok', 'Saved']])) { S.presets[n].sync = 'SYNCED'; change(); }
 };
 $('#exp').onclick = () => {
-  const data = { app: 'MD-200 Control', type: 'backup', version: 1, device: 'md200', settings: { midiChannel: S.channel, modeMemories: S.mm, modeBase: S.base, cc: S.cc },
+  const data = { app: 'MD-200 Control', type: 'backup', version: 1, device: 'md200', settings: { midiChannel: S.channel, modeMemories: S.mm, modeBase: S.base, followPedal: S.follow, cc: S.cc },
     presets: S.presets.filter(p => p.sound).map(p => ({ ...p, sound: { ...p.sound, modeName: MODES[p.sound.mode][0] } })) };
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })); a.download = 'md200-backup.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 };
@@ -357,13 +409,15 @@ $('#file').onchange = async e => {
     const r = JSON.parse(await f.text()); if (r.device !== 'md200') throw Error('This is not an MD-200 Control file.');
     if (r.type === 'backup') {
       if (!await ask('Restore backup', '<p>This replaces the library and settings here.</p>', [['no', 'Cancel'], ['ok', 'Restore']])) return;
-      const s = r.settings || {}; S.presets = readPresets(r.presets); S.channel = num(s.midiChannel, S.channel, 0, 15); S.mm = !!s.modeMemories; S.base = num(s.modeBase, S.base, 1, MAXBASE); if (s.cc) S.cc = readCc(s.cc);
+      const s = r.settings || {}; S.presets = readPresets(r.presets); S.channel = num(s.midiChannel, S.channel, 0, 15); S.mm = !!s.modeMemories; S.follow = s.followPedal !== false; S.base = num(s.modeBase, S.base, 1, MAXBASE); if (s.cc) S.cc = readCc(s.cc);
       if (reserved(S.current) !== null) S.current = 0;
     } else { const slots = S.presets.filter(p => storable(p.number) && !p.sound).map(p => p.number);
       (r.presets || []).filter(p => p.sound).forEach((p, i) => { if (slots[i]) S.presets[slots[i]] = { number: slots[i], name: String(p.name || ''), sound: readSound(p.sound), sync: 'EDITED' }; }); }
     change();
   } catch (x) { ask('Import failed', `<p>${esc(x.message)}</p>`, [['ok', 'OK']]); }
 };
+$('#follow').onchange = e => { S.follow = e.target.checked; keep(); };
+$('#types').onclick = e => { const b = e.target.closest('button'); if (b) setKnob(b.dataset.t, +b.dataset.val); };
 $('#mm').onchange = e => { S.mm = e.target.checked; S.pending = null; if (reserved(S.current) !== null) S.current = 0; change(); };
 $('#mb').onchange = e => { S.base = num(+e.target.value, S.base, 1, MAXBASE); if (reserved(S.current) !== null) S.current = 0; change(); };
 $('#modes').onclick = e => { const b = e.target.closest('button'); if (!b) return; const m = +b.dataset.m; job++; pc(S.base + m); S.on = true; S.pedalMode = m; S.sound = { ...S.sound, mode: m }; keep(); draw(); };
@@ -371,10 +425,6 @@ $('#ccs').onchange = e => { const n = +e.target.value; if (validCc(n)) S.cc[e.ta
 $('#ch').innerHTML = Array.from({ length: 16 }, (_, i) => `<option value="${i}">${i + 1}</option>`).join(''); $('#ch').onchange = e => { S.channel = +e.target.value; keep(); };
 $('#out').onchange = $('#in').onchange = pick; $('#connect').onclick = connect;
 if (!navigator.requestMIDIAccess) { $('#nomidi').hidden = false; $('#connect').disabled = true; }
-{ // metal flakes in the paint
-  const c = document.createElement('canvas'); c.width = c.height = 160; const g = c.getContext('2d');
-  for (let i = 0; i < 1500; i++) { const a = Math.random(); g.fillStyle = a > .5 ? `rgba(255,255,255,${(a - .4) * .22})` : `rgba(0,0,0,${a * .16})`; g.fillRect(Math.random() * 160, Math.random() * 160, 1, 1); }
-  $('#panel').style.backgroundImage = `url(${c.toDataURL()})`; }
 draw(true);
 { const b = $('#list .cur'); if (b) $('#list').scrollTop = b.offsetTop - $('#list').offsetTop - 60; }
 </script>
