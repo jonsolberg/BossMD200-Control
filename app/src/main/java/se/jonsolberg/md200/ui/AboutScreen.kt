@@ -59,7 +59,7 @@ fun AboutScreen() {
 
         Section("Support") {
             Hint("If MD-200 Control is useful to you, you can support me.")
-            Button(onClick = { open(KOFI) }, modifier = Modifier.fillMaxWidth()) { Text("Support me on Ko-fi") }
+            Button(onClick = { open(KOFI) }, modifier = Modifier.fillMaxWidth()) { Text("❤️ Support me on Ko-fi") }
         }
     }
 }
