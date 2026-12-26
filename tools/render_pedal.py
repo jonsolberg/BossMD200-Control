@@ -104,30 +104,18 @@ def knob(r, flange):
 
 
 # ---------------------------------------------------------------- footswitch
-def foot(r, down):
+def foot(r):
+    """Iridium Control's chrome switch, for the icon; the app and the web editor draw it themselves."""
     x, y, ss = grid(r * 2.9)
     rgb, a = np.zeros(x.shape + (3,), np.float32), np.zeros_like(x)
-    rgb, a = over(rgb, a, (0.02, 0.07, 0.11), soft(np.hypot(x, y - r * .22) - r * .98, r * .32) * .55)
-    warm = np.array([1.0, .975, .945])
-    ang, d = np.arctan2(y, x), np.hypot(x, y)
-    # flat washer with a bright rim
-    v = .52 + .20 * np.cos(ang * 2 + .5) + .10 * np.sin(ang * 3) - .10 * y / r
-    v += .40 * np.exp(-((d - r * .965) / (r * .025)) ** 2) * (.35 + .65 * np.clip(-np.sin(ang), 0, 1)) - .22 * np.exp(-((d - r * .90) / (r * .03)) ** 2)
-    rgb, a = over(rgb, a, np.clip(v, 0, 1)[..., None] * warm, edge(d - r))
-    # plunger: a polished post seen from slightly below
-    pr, top, bot = r * .665, -r * .10, r * (.10 if down else .33)
-    rgb, a = over(rgb, a, (.05, .045, .04), soft(np.hypot(x, y - top + r * .02) - pr * 1.10, r * .06) * .85)
-    n = 60
-    for i in range(n + 1):
-        t = i / n; yy = top + (bot - top) * t; dd = np.hypot(x, y - yy)
-        u = np.clip(x / pr, -1, 1)
-        side = .20 + .62 * np.exp(-((u + .52) / .20) ** 2) + .30 * np.exp(-((u - .60) / .13) ** 2) + .10 * np.exp(-((u - .05) / .12) ** 2) - .12 * t
-        rgb, a = over(rgb, a, np.clip(side, .03, 1)[..., None] * warm, edge(dd - pr))
-    dd = np.hypot(x, y - bot); an = np.arctan2(y - bot, x)
-    v = .69 + .045 * (x - (y - bot)) / pr + .012 * cv2.GaussianBlur(rng.normal(size=x.shape).astype(np.float32), (0, 0), 2)
-    v += .30 * np.exp(-((dd - pr * .965) / (pr * .022)) ** 2) * (.25 + .75 * np.clip(-np.sin(an - .4), 0, 1)) - .16 * np.exp(-((dd - pr * .92) / (pr * .03)) ** 2)
-    if down: v = v * .93
-    rgb, a = over(rgb, a, np.clip(v, 0, 1)[..., None] * warm, edge(dd - pr))
+    d, t = np.hypot(x, y), (np.arctan2(y, x) / (2 * math.pi)) % 1
+    grey = lambda *v: np.repeat(np.interp(t, np.linspace(0, 1, len(v)), np.array(v) / 255)[..., None], 3, 2)
+    rgb, a = over(rgb, a, (0, 0, 0), soft(np.hypot(x - r * .04, y - r * .08) - r * .98, r * .04) * .5)
+    rgb, a = over(rgb, a, grey(242, 143, 224, 110, 242), edge(d - r * .96))
+    rgb, a = over(rgb, a, (.11, .114, .125), edge(d - r * .78))
+    rgb, a = over(rgb, a, grey(194, 247, 128, 237, 194), edge(d - r * .70))
+    cap = .992 - .32 * np.clip(np.hypot(x + r * .15, y + r * .15) / (r * .6), 0, 1)
+    rgb, a = over(rgb, a, np.repeat(cap[..., None], 3, 2), edge(d - r * .52))
     return finish(np.clip(rgb, 0, 1).astype(np.float32), a.astype(np.float32), ss)
 
 
@@ -301,7 +289,7 @@ if __name__ == '__main__':
     big, cr, cy = knob(49, True); small, sr, sy = knob(39, False); mode, mr, my = knob(47, True)
     print('cap centre / radius:', [round(v, 3) for v in (cy, cr, sy, sr, my, mr)])
     save('pedal_panel', panel(fam), 78)
-    for n, i in (('pedal_knob', big), ('pedal_knob_small', small), ('pedal_foot', foot(44, False)), ('pedal_foot_down', foot(44, True)),
+    for n, i in (('pedal_knob', big), ('pedal_knob_small', small), 
                  ('pedal_button', push(False)), ('pedal_button_down', push(True)), ('pedal_led_red', glow((34, 34), (1, .10, .28), 5.6, 'led')),
                  ('pedal_led_green', glow((34, 34), (.10, .95, .50), 5.6, 'led')), ('pedal_bar_lit', glow((160, 54), (1, .09, .29), 9, 'bar'))): save(n, i)
-    icon((big, foot(44, False)))
+    icon((big, foot(44)))

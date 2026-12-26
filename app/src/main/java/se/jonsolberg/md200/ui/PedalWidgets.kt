@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
@@ -344,8 +345,6 @@ fun ModeDial(selected: Int, name: String, onSelect: (Int) -> Unit, modifier: Mod
 fun Footswitch(label: String, lit: Boolean, onPress: () -> Unit, modifier: Modifier = Modifier) {
     var down by remember { mutableStateOf(false) }
     val press by rememberUpdatedState(onPress)
-    val up = ImageBitmap.imageResource(R.drawable.pedal_foot)
-    val pressed = ImageBitmap.imageResource(R.drawable.pedal_foot_down)
     Canvas(
         modifier
             .semantics {
@@ -358,5 +357,24 @@ fun Footswitch(label: String, lit: Boolean, onPress: () -> Unit, modifier: Modif
                 // Act on touch-down: a tapped tempo must not wait for the finger to lift.
                 detectTapGestures(onPress = { down = true; press(); tryAwaitRelease(); down = false })
             },
-    ) { drawPart(if (down) pressed else up, size.minDimension / 2 * PART_MARGIN) }
+    ) { drawFootswitch(down) }
+}
+
+private val chrome = listOf(Color(0xFFF2F2F2), Color(0xFF8C8F94), Color(0xFFE0E0E0), Color(0xFF6B6E73), Color(0xFFF2F2F2))
+private val capChrome = listOf(Color(0xFFBFC2C6), Color(0xFFF7F7F7), Color(0xFF7D8085), Color(0xFFEDEDED), Color(0xFFBFC2C6))
+
+/** The chrome switch from Iridium Control. */
+private fun DrawScope.drawFootswitch(pressed: Boolean) {
+    val r = size.minDimension / 2
+    val c = center
+    drawCircle(Color.Black.copy(alpha = 0.5f), radius = r * 0.98f, center = c + Offset(r * 0.04f, r * 0.08f))
+    drawCircle(Brush.sweepGradient(chrome, c), radius = r * 0.96f, center = c)
+    drawCircle(Color(0xFF1C1D20), radius = r * 0.78f, center = c)
+    val k = if (pressed) 0.90f else 1f
+    drawCircle(Brush.sweepGradient(capChrome, c), radius = r * 0.70f * k, center = c)
+    drawCircle(
+        Brush.radialGradient(listOf(Color(0xFFFDFDFD), Color(0xFFA9ACB1)), center = c - Offset(r * 0.15f, r * 0.15f), radius = r * 0.6f),
+        radius = r * 0.52f * k, center = c,
+    )
+    drawCircle(Color.Black.copy(alpha = 0.18f), radius = r * 0.52f * k, center = c, style = Stroke(1.2f))
 }

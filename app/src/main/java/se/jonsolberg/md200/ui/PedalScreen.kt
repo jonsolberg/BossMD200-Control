@@ -179,9 +179,9 @@ private fun PedalFace(vm: Md200ViewModel, onStore: () -> Unit) {
         if (vm.current <= 4) Part(if (vm.current == 0) R.drawable.pedal_led_green else R.drawable.pedal_led_red, 427 + 27 * vm.current, 406, 34)
 
         if (vm.engaged) Part(R.drawable.pedal_bar_lit, 107, 618, 160, 54)
-        Footswitch("ON/OFF", vm.engaged, vm::toggleEffect, Modifier.at(107, 694).size(size(88)))
+        Footswitch("ON/OFF", vm.engaged, vm::toggleEffect, Modifier.at(107, 694).size(size(92)))
         if (beat) Part(R.drawable.pedal_bar_lit, 494, 618, 160, 54)
-        Footswitch("MEMORY/TAP", beat, vm::tap, Modifier.at(494, 694).size(size(88)))
+        Footswitch("MEMORY/TAP", beat, vm::tap, Modifier.at(494, 694).size(size(92)))
     }
 }
 

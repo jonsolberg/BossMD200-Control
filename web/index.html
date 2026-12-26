@@ -43,12 +43,19 @@ select,input[type=text],input[type=number]{border:1px solid var(--line);backgrou
 #panel button{border:0;padding:0;background:none;border-radius:50%;touch-action:manipulation}
 #panel .art{pointer-events:none;background:center/100% 100% no-repeat}
 #panel :focus-visible{outline:2px solid #fff;outline-offset:2px}
-.art::before,.knob::before,.foot::before,.push::before,#dial .k{content:"";position:absolute;background:center/100% 100% no-repeat;pointer-events:none}
+.art::before,.knob::before,.push::before,#dial .k{content:"";position:absolute;background:center/100% 100% no-repeat;pointer-events:none}
 /* artwork reaches 1.45 radii out, for the shadows */
 .knob{border-radius:50%;touch-action:none;cursor:grab}.knob:active{cursor:grabbing}
 .knob::before{inset:-22.5%;background-image:url(img/pedal_knob.webp)}.knob.p::before{background-image:url(img/pedal_knob_small.webp)}
 .dot{position:absolute;border-radius:50%;background:#f7f6f3;box-shadow:0 0 0 calc(1 * var(--u)) rgba(0,0,0,.4);transform:translate(-50%,-50%);width:10%;height:10%}
-.foot::before{inset:-22.5%;background-image:url(img/pedal_foot.webp)}.foot:active::before{background-image:url(img/pedal_foot_down.webp)}
+/* the chrome switch from Iridium Control */
+.foot i{position:absolute;border-radius:50%;transition:transform .06s}
+.foot .sh{inset:1%;background:rgba(0,0,0,.5);transform:translate(2%,4%);filter:blur(1.5px)}
+.foot .ring{inset:2%;background:conic-gradient(from 90deg,#f2f2f2,#8c8f94,#e0e0e0,#6b6e73,#f2f2f2)}
+.foot .well{inset:11%;background:#1c1d20}
+.foot .c1{inset:15%;background:conic-gradient(from 90deg,#bfc2c6,#f7f7f7,#7d8085,#ededed,#bfc2c6)}
+.foot .c2{inset:24%;background:radial-gradient(circle at 35% 35%,#fdfdfd,#a9acb1 75%);box-shadow:0 0 0 1.2px rgba(0,0,0,.18)}
+.foot:active .c1,.foot:active .c2{transform:scale(.9)}
 #panel .push{border-radius:6px}.push::before{inset:0 calc(17 * var(--u));background-image:url(img/pedal_button.webp)}.push:active::before{background-image:url(img/pedal_button_down.webp)}
 .led{background-image:url(img/pedal_led_red.webp)!important}.led.g{background-image:url(img/pedal_led_green.webp)!important}.lit{background-image:url(img/pedal_bar_lit.webp)!important}
 .art:not(.on){visibility:hidden}
@@ -56,7 +63,7 @@ select,input[type=text],input[type=number]{border:1px solid var(--line);backgrou
 #dial .k{left:50%;top:50%;width:calc(136.3 * var(--u));height:calc(136.3 * var(--u));transform:translate(-50%,-50%);background-image:url(img/pedal_knob.webp)}
 #dial .dot{width:calc(9.4 * var(--u));height:calc(9.4 * var(--u))}#dial .mk{width:calc(5.8 * var(--u));height:calc(5.8 * var(--u));background:#fff;box-shadow:none}
 #dial b{position:absolute;font:700 calc(15 * var(--u))/1 Panel,"Arial Narrow",sans-serif;color:#fff;background:#131d25;padding:calc(1.5 * var(--u)) calc(4 * var(--u));border-radius:calc(3 * var(--u));white-space:pre}
-.pre-load{position:absolute;width:0;height:0;overflow:hidden;background:url(img/pedal_foot_down.webp),url(img/pedal_button_down.webp),url(img/pedal_led_red.webp),url(img/pedal_led_green.webp)}
+.pre-load{position:absolute;width:0;height:0;overflow:hidden;background:url(img/pedal_button_down.webp),url(img/pedal_led_red.webp),url(img/pedal_led_green.webp)}
 .desc{font-size:12.5px;color:var(--muted);margin-top:4px}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chips button{padding:4px 12px;font-size:13px}
@@ -129,8 +136,8 @@ dialog{width:calc(100% - 32px)}dialog label{display:block;margin-bottom:10px}dia
     <i class="art led" data-l="2" style="--x:481;--y:406;--w:34;--h:34"></i>
     <i class="art led" data-l="3" style="--x:508;--y:406;--w:34;--h:34"></i>
     <i class="art led" data-l="4" style="--x:535;--y:406;--w:34;--h:34"></i>
-    <i class="art lit" id="fxbar" style="--x:107;--y:618;--w:160;--h:54"></i><button class="foot" id="fx" aria-label="ON/OFF" style="--x:107;--y:694;--w:88;--h:88"></button>
-    <i class="art lit on" id="tapbar" style="--x:494;--y:618;--w:160;--h:54"></i><button class="foot" id="tap" aria-label="MEMORY/TAP" style="--x:494;--y:694;--w:88;--h:88"></button>
+    <i class="art lit" id="fxbar" style="--x:107;--y:618;--w:160;--h:54"></i><button class="foot" id="fx" aria-label="ON/OFF" style="--x:107;--y:694;--w:92;--h:92"><i class="sh"></i><i class="ring"></i><i class="well"></i><i class="c1"></i><i class="c2"></i></button>
+    <i class="art lit on" id="tapbar" style="--x:494;--y:618;--w:160;--h:54"></i><button class="foot" id="tap" aria-label="MEMORY/TAP" style="--x:494;--y:694;--w:92;--h:92"><i class="sh"></i><i class="ring"></i><i class="well"></i><i class="c1"></i><i class="c2"></i></button>
     <i class="pre-load"></i>
   </div></div>
 
