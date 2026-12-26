@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<!-- MD-200 Control (web) – Copyright (C) 2026 Jon Solberg – GPL v3 or later, see LICENSE. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MD-200 Control – web editor for the BOSS MD-200</title>
+<meta name="description" content="Edit the BOSS MD-200 in the browser over MIDI: 12 modes, all knobs and a library for its 127 memories.">
+<style>
+:root{--bg:#121517;--bar:#191e21;--ink:#e4e8ea;--mute:#a9b4ba;--line:#4b565c;--hi:#7dbee0;--steel:#4a93ba;--dark:#0c161c;--red:#ff3b4e;--good:#57c98a;--amber:#e5b04a;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Helvetica Neue",Helvetica,Arial,sans-serif}
+a{color:var(--hi)}
+[hidden]{display:none!important}
+header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#000;padding:10px 16px}
+h1{font-size:19px;font-weight:900;margin:0;margin-right:auto}
+h2{font-size:17px;margin:0 0 10px}
+section{border-top:1px solid var(--line);padding:14px 0 22px}
+section:first-child{border-top:0}
+p{margin:0 0 10px}.hint{color:var(--mute);font-size:13px}
+button,select,input{font:inherit;color:inherit}
+button,.key{background:none;border:1px solid var(--line);border-radius:2px;padding:9px 14px;font-weight:600;font-size:14px;cursor:pointer;color:var(--ink);text-decoration:none;display:inline-block}
+button:hover,.key:hover{border-color:var(--hi)}
+button.main,.key.main{background:var(--hi);border-color:var(--hi);color:var(--dark)}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:2px solid #fff;outline-offset:2px}
+select,input[type=text],input[type=number]{background:var(--bar);border:1px solid var(--line);border-radius:2px;padding:7px 8px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#state{font-size:13px;color:var(--mute)}#state.on{color:var(--good)}
+.note{padding:12px 16px;background:#4a1a20;color:#fff;font-size:14px}
+#mode-note{background:#1e3a48;display:flex;gap:12px;align-items:center}
+main{display:grid;grid-template-columns:minmax(0,600px) minmax(0,1fr);max-width:1240px;margin:0 auto;gap:0 28px;padding:16px}
+.side{min-width:0}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr);padding:0}.side{padding:0 16px}#panel{order:0}}
+/* panel */
+#panel{align-self:start;background-color:var(--steel);color:var(--dark);padding:22px 16px 26px;user-select:none;-webkit-user-select:none}
+.top{display:grid;grid-template-columns:1.25fr 1fr 1fr 1fr;align-items:center;gap:6px}
+#disp{background:#14090a;height:76px;width:100%;display:block}
+.knob{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:13px;font-weight:700;touch-action:none;cursor:grab;white-space:nowrap}
+.knob svg{width:clamp(56px,12vw,78px);height:auto;display:block}
+.knob output{font-weight:500}
+#dial{display:block;width:100%;height:290px;touch-action:none;margin:14px 0;cursor:pointer}
+#dial text{font-size:14.5px;font-weight:500;fill:var(--dark)}#dial text.on{fill:#fff;font-weight:700}
+.params{display:grid;grid-template-columns:repeat(3,1fr)}
+.feet{display:flex;justify-content:space-between;margin-top:28px;padding:0 6px}
+.foot{border:0;padding:0;width:140px;color:var(--dark);font-weight:900;font-size:15px;display:flex;flex-direction:column;align-items:center;gap:6px;touch-action:manipulation}
+.foot i{width:100%;height:7px;background:#4e2630}.foot.on i{background:var(--red)}
+.foot b{width:66px;height:66px;margin-top:5px;border-radius:50%;background:radial-gradient(circle,#dedcd6 0 45%,#8e8c87 46% 48%,#55595b 49% 50%,#b4b7b8 51% 69%,transparent 70%)}
+.foot:active b{background:radial-gradient(circle,#c4c2bc 0 42%,#8e8c87 43% 45%,#55595b 46% 50%,#b4b7b8 51% 69%,transparent 70%)}
+/* memories */
+#cur{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+#cur div{flex:1;min-width:0}#cur strong{display:block;font-size:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#cur small{font-size:13px}
+#list{height:380px;overflow:auto;border:1px solid var(--line);margin:12px 0}
+#list button{display:flex;gap:12px;width:100%;border:0;border-left:5px solid transparent;border-bottom:1px solid #2a3135;text-align:left;padding:8px 10px;font-weight:400}
+#list button.SYNCED{border-left-color:var(--good)}#list button.EDITED{border-left-color:var(--amber)}
+#list button.cur{background:#1e3a48}#list button:focus-visible{outline-offset:-2px}
+#list .n{color:var(--mute);width:34px;font-variant-numeric:tabular-nums}
+#list span:last-child{min-width:0}#list small{display:block;color:var(--mute)}
+table{border-collapse:collapse;font-size:14px;width:100%}td{padding:4px 10px 4px 0}td:first-child{font-weight:700;white-space:nowrap}
+#ccs{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px 18px}#ccs label{display:flex;justify-content:space-between;align-items:center;font-size:14px}#ccs input{width:66px}
+#modes{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px;margin:10px 0}#modes button{text-align:left;font-weight:500}#modes b{color:var(--hi);display:inline-block;width:48px}
+summary{cursor:pointer;font-weight:700}details[open] summary{margin-bottom:10px}
+pre{max-height:200px;overflow:auto;font-size:12px;background:#000;padding:8px;margin:8px 0 0;white-space:pre-wrap}
+dialog{background:var(--bar);color:var(--ink);border:1px solid var(--line);border-radius:2px;max-width:420px;width:calc(100% - 32px)}dialog::backdrop{background:#000a}
+dialog label{display:block;margin-bottom:12px}dialog input{display:block;width:100%;margin-top:4px}dialog li{margin-bottom:8px}
+</style>
+</head>
+<body>
+<header>
+  <h1>MD-200 Control</h1>
+  <span id="state">Not connected</span>
+  <button id="connect" class="main">Connect MIDI</button>
+</header>
+<div class="note" id="nomidi" hidden>This browser has no MIDI access. Use Chrome or Edge on a computer, or Chrome on Android. You can still build a library here.</div>
+<div class="note" id="mode-note" hidden><span></span><button class="main" id="mode-done">Done</button></div>
+<main>
+  <div id="panel">
+    <div class="top"><svg id="disp" viewBox="0 0 150 76" role="img"></svg><div class="knob" data-k="rate"></div><div class="knob" data-k="depth"></div><div class="knob" data-k="level"></div></div>
+    <svg id="dial" tabindex="0" role="slider" aria-label="MODE" aria-valuemin="1" aria-valuemax="12"></svg>
+    <div class="params"><div class="knob" data-k="param1"></div><div class="knob" data-k="param2"></div><div class="knob" data-k="param3"></div></div>
+    <div class="feet"><button class="foot" id="fx">ON/OFF<i></i><b></b></button><button class="foot on" id="tap">MEMORY/TAP<i></i><b></b></button></div>
+  </div>
+  <div class="side">
+    <section>
+      <div id="cur"><button id="prev" aria-label="Previous memory">◀</button><div><strong></strong><small></small></div><button id="next" aria-label="Next memory">▶</button></div>
+      <div class="row"><button class="main" id="store">Store</button><button id="revert">Revert</button><button id="save">Save to pedal</button><button id="send">Send all</button></div>
+      <div id="list"></div>
+      <p class="hint">Green = saved in the pedal, amber = only here. Everything is kept in this browser; backups also open in the Android app.</p>
+      <div class="row"><button id="exp">Export backup</button><button id="imp">Import</button><input type="file" id="file" accept=".json,application/json" hidden></div>
+    </section>
+    <section><h2 id="mname"></h2><table id="guide"></table></section>
+    <section id="ports" hidden><h2>MIDI</h2>
+      <div class="row"><label>Output <select id="out"></select></label><label>Input <select id="in"></select></label><label>Channel <select id="ch"></select></label></div>
+      <p class="hint" style="margin-top:10px">Connect the interface to the pedal's MIDI jacks. Its USB port is only for updates.</p></section>
+    <section><h2>Mode memories</h2>
+      <p><label><input type="checkbox" id="mm"> Change MODE from here</label></p>
+      <p class="hint">The MD-200 has no MIDI message for MODE, but recalling a memory changes it. Give up 12 memories, one saved in each mode, and the editor recalls the right one and sends the knobs on top. Off: you turn MODE on the pedal yourself.</p>
+      <div id="mmset" hidden><label>First memory <input type="number" id="mb" min="1" max="116"></label>
+        <p class="hint" style="margin-top:10px">Once, for each: turn MODE on the pedal, hold MEMORY until Wrt shows, turn RATE to the memory, hold MEMORY again. This overwrites those memories in the pedal. Click one to check it.</p>
+        <div id="modes"></div></div></section>
+    <section><h2>Expression</h2><input type="range" id="ex" min="0" max="127" value="0" style="width:100%" aria-label="Expression">
+      <div class="row"><button data-press="CTL1">CTL 1</button><button data-press="CTL2">CTL 2</button></div></section>
+    <section><details><summary>Control change numbers</summary><p class="hint">Factory defaults. Change them only if you changed them in the pedal's menu (1–31 and 64–95).</p><div id="ccs"></div></details></section>
+    <section><details><summary>MIDI monitor</summary><pre id="log"></pre></details></section>
+    <section><h2>About</h2><p class="hint">© 2026 Jon Solberg. Free and open source (GNU GPL v3). Not affiliated with BOSS or Roland.</p>
+      <div class="row"><a class="key" href="https://github.com/jonsolberg/BossMD200-Control">Source and Android app</a><a class="key" href="https://jonsolberg.se:8080/">More apps and games</a><a class="key main" href="https://ko-fi.com/jonsolberg">Support me on Ko-fi</a></div></section>
+  </div>
+</main>
+<dialog id="dlg"><form method="dialog"><h2></h2><div class="body"></div><div class="row" style="justify-content:flex-end"></div></form></dialog>
+<script>
+'use strict';
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), sleep = ms => new Promise(r => setTimeout(r, ms));
+
+/* ---- the pedal (same model as the app, see Md200.kt) ---- */
+const CTL = { RATE: ['RATE', 'RTC', 17], DEPTH: ['DEPTH', 'DPC', 18], LEVEL: ['E.LEVEL', 'ELC', 19], P1: ['PARAM 1', 'P1C', 20], P2: ['PARAM 2', 'P2C', 21],
+  P3: ['PARAM 3', 'P3C', 22], EFFECT: ['Effect on/off', 'EFC', 27], MEM_TAP: ['MEMORY/TAP', 'MEC', 82], CTL1: ['CTL 1', 'C1C', 80], CTL2: ['CTL 2', 'C2C', 81], EXP: ['Expression', 'EPC', 16] };
+const KEYS = { rate: 'RATE', depth: 'DEPTH', level: 'LEVEL', param1: 'P1', param2: 'P2', param3: 'P3' };
+const LOWCUT = ['LOW CUT', 'Low cut frequency'], TONE = ['TONE', 'Tone'], DRIVE = ['DRIVE', 'Drive'], RESO = ['RESO', 'Resonance'], MANU = ['MANUAL', 'Centre frequency'];
+const MODES = [
+  ['Chorus', ['SWEET', 'Sweetness'], LOWCUT, ['HIGH CUT', 'High cut frequency']],
+  ['CE-1 Chorus', ['TYPE', 'Type', ['Chorus', 'Vibrato']], ['LOW', 'Low level'], ['HIGH', 'High level']],
+  ['Flanger', RESO, MANU, LOWCUT], ['Phaser', RESO, MANU, LOWCUT],
+  ['Vintage Phaser', ['TYPE', 'Distortion', ['Off', 'Crunch']], DRIVE, TONE],
+  ['Classic Vibe', ['TYPE', 'Distortion', ['Off', 'Fuzz']], DRIVE, TONE],
+  ['Vibrato', ['COMPLEX', 'Modulation complexity'], ['DIR/EFF', 'Direct / effect balance'], TONE],
+  ['Tremolo', ['TYPE', 'Type', ['Tremolo', 'Pan']], ['WAVE', 'Waveform'], TONE],
+  ['Rotary', ['SLOW', 'Slow speed'], ['FAST', 'Fast speed'], ['ROT/HORN', 'Rotor / horn balance'], { rate: 'Slow / fast', depth: 'Preamp distortion' }],
+  ['Auto Wah', RESO, ['FREQ', 'Centre frequency'], ['FILTER', 'Filter type', ['LPF', 'HPF', 'BPF']]],
+  ['Slicer', ['PATTERN', 'Pattern'], ['ATTACK', 'Attack'], ['DUTY', 'Note length'], { depth: 'Effect / direct balance' }],
+  ['Overtone', ['LOWER', 'Octave down level'], ['UNISON', 'Detuned unison level'], ['UPPER', 'Octave up level']],
+];
+const SLOTS = 128, MAXBASE = SLOTS - 12, KN = Object.keys(KEYS);
+const pct = v => Math.round(v * 100 / 127), validCc = n => (n >= 1 && n <= 31) || (n >= 64 && n <= 95);
+const label = n => n === 0 ? 'MAN' : n < 10 ? 'M-' + n : n < 100 ? 'M' + n : 'M.' + String(n - 100).padStart(2, '0');
+const knobInfo = k => { const m = MODES[S.sound.mode], x = m[4] || {};
+  return k === 'rate' ? ['RATE', x.rate || 'Speed'] : k === 'depth' ? ['DEPTH', x.depth || 'Modulation depth'] : k === 'level' ? ['E.LEVEL', 'Effect level'] : m[+k[5]]; };
+const valueText = k => { const p = knobInfo(k), v = S.sound[k]; return p[2] ? p[2][Math.floor(v * p[2].length / 128)] : String(pct(v)); };
+const summary = s => `${MODES[s.mode][0]} · rate ${pct(s.rate)} · depth ${pct(s.depth)} · level ${pct(s.level)}`;
+const snd = (mode, rate, depth, level, param1, param2, param3) => ({ mode, rate, depth, level, param1, param2, param3 });
+const num = (v, d, a, b) => Number.isFinite(v) ? clamp(Math.round(v), a, b) : d;
+function readSound(o) { const s = { mode: num(o.mode, 0, 0, 11) }; KN.forEach(k => s[k] = num(o[k], 64, 0, 127)); return s; }
+const same = (a, b) => ['mode', ...KN].every(k => a[k] === b[k]);
+
+/* ---- state, kept in the browser ---- */
+const empty = n => ({ number: n, name: '', sound: null, sync: 'EMPTY' });
+function readPresets(arr) {
+  const l = Array.from({ length: SLOTS }, (_, n) => empty(n));
+  (arr || []).forEach(o => { const n = o.number; if (!(n >= 1 && n < SLOTS)) return; const s = o.sound ? readSound(o.sound) : null;
+    l[n] = { number: n, name: String(o.name || ''), sound: s, sync: !s ? 'EMPTY' : o.sync === 'SYNCED' ? 'SYNCED' : 'EDITED' }; });
+  return l;
+}
+const SEEDS = [['Wide Chorus', snd(0, 38, 72, 76, 80, 20, 110)], ['Slow Flange', snd(2, 18, 96, 70, 78, 60, 10)], ['Vibe', snd(5, 52, 92, 84, 0, 40, 64)], ['Surf Trem', snd(7, 78, 88, 90, 0, 36, 70)]]
+  .map(([name, sound], i) => ({ number: 5 + i, name, sound, sync: 'EDITED' }));
+const readCc = o => Object.fromEntries(Object.keys(CTL).map(c => [c, validCc(o && o[c]) ? o[c] : CTL[c][2]]));
+let saved = {}; try { saved = JSON.parse(localStorage.getItem('md200')) || {}; } catch (e) { /* storage blocked */ }
+const S = { presets: readPresets(saved.presets || SEEDS), current: num(saved.current, 5, 0, 127), channel: num(saved.channel, 0, 0, 15), cc: readCc(saved.cc),
+  mm: !!saved.mm, base: num(saved.base, MAXBASE, 1, MAXBASE), sound: null, on: true, pending: null, pedalMode: null };
+S.sound = saved.sound ? readSound(saved.sound) : { ...(S.presets[S.current].sound || SEEDS[0].sound) };
+function keep() { try { localStorage.setItem('md200', JSON.stringify({ presets: S.presets.filter(p => p.sound), current: S.current, channel: S.channel, cc: S.cc, mm: S.mm, base: S.base, sound: S.sound })); } catch (e) { /* storage blocked */ } }
+const reserved = n => S.mm && n >= S.base && n < S.base + 12 ? n - S.base : null;
+const storable = n => Number.isInteger(n) && n >= 1 && n < SLOTS && reserved(n) === null;
+
+/* ---- MIDI ---- */
+let access, out = null, inp = null, job = 0, sentAt = {}, pcAt = 0; const lines = [];
+function log(s) { lines.unshift(new Date().toTimeString().slice(0, 8) + '  ' + s); lines.length = Math.min(lines.length, 200); $('#log').textContent = lines.join('\n'); }
+function cc(c, v) { const n = S.cc[c]; sentAt[n] = Date.now(); if (out) { out.send([0xB0 | S.channel, n, v]); log(`→ CC ${n} = ${v} (${CTL[c][0]})`); } }
+function pc(n) { pcAt = Date.now(); if (out) { out.send([0xC0 | S.channel, n]); log(`→ PC ${n} (${label(n)})`); } }
+/** MODE has no CC: with mode memories, recall the one saved in that mode, then put the knobs on top. */
+async function sendAll(settle = 0) {
+  const me = ++job; if (settle) await sleep(settle); if (me !== job) return;
+  if (S.mm) { pc(S.base + S.sound.mode); S.pedalMode = S.sound.mode; S.pending = null; await sleep(100); if (me !== job) return; if (!S.on) cc('EFFECT', 0); }
+  else S.pending = S.sound.mode === S.pedalMode ? null : S.sound.mode;
+  draw();
+  for (const k of KN) { cc(KEYS[k], S.sound[k]); await sleep(12); if (me !== job) return; }
+}
+function receive(e) {
+  const [st, a, b] = e.data; if (st >= 0xF0) return; const type = st & 0xF0, now = Date.now();
+  if (type === 0xB0) log(`← ch${(st & 15) + 1} CC ${a} = ${b}`); else if (type === 0xC0) log(`← ch${(st & 15) + 1} PC ${a} (${label(a)})`);
+  if ((st & 15) !== S.channel) return;
+  if (type === 0xB0 && now - (sentAt[a] || 0) > 400) {   // ignore echoes of what we just sent
+    const c = Object.keys(S.cc).find(x => S.cc[x] === a), k = KN.find(x => KEYS[x] === c);
+    if (k) S.sound = { ...S.sound, [k]: b }; else if (c === 'EFFECT') S.on = b >= 64; else if (c === 'EXP') $('#ex').value = b; else return;
+    keep(); draw();
+  } else if (type === 0xC0 && now - pcAt > 400) {
+    S.on = true; S.pending = null; const m = reserved(a), p = S.presets[a];
+    if (m !== null) { S.sound = { ...S.sound, mode: m }; S.pedalMode = m; }
+    else { S.current = a; if (p.sync === 'SYNCED') { S.sound = { ...p.sound }; S.pedalMode = p.sound.mode; } else S.pedalMode = null; }
+    keep(); draw(true);
+  }
+}
+async function connect() {
+  try { access = await navigator.requestMIDIAccess(); } catch (e) { $('#state').textContent = 'MIDI access was not allowed'; return; }
+  access.onstatechange = ports; $('#ports').hidden = false; ports();
+}
+function ports() {
+  const fill = (sel, map, was) => { const l = [...map.values()].filter(p => p.state === 'connected');
+    sel.innerHTML = l.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('') || '<option value="">None</option>';
+    if (was && l.some(p => p.id === was.id)) sel.value = was.id; };
+  fill($('#out'), access.outputs, out); fill($('#in'), access.inputs, inp); pick();
+}
+function pick() {
+  const o = access.outputs.get($('#out').value) || null; if (o !== out) S.pedalMode = null; out = o;
+  if (inp) inp.onmidimessage = null; inp = access.inputs.get($('#in').value) || null; if (inp) inp.onmidimessage = receive;
+  $('#state').textContent = out ? out.name : 'No MIDI output found'; $('#state').classList.toggle('on', !!out); draw();
+}
+
+/* ---- drawing ---- */
+const knobSvg = (a, r = 50) => { const t = a * Math.PI / 180, x = 50 + 28 * Math.cos(t), y = 50 + 28 * Math.sin(t);
+  return `<circle cx="50" cy="53" r="48" opacity=".28"/><circle cx="50" cy="50" r="48" fill="#17191b"/><circle cx="50" cy="50" r="45" fill="none" stroke="#4a4f53" stroke-width="1.5"/>`
+    + `<foreignObject x="12" y="12" width="76" height="76"><div xmlns="http://www.w3.org/1999/xhtml" style="width:76px;height:76px;border-radius:50%;background:conic-gradient(#c9ccce,#8a8e91,#dadcdd,#7f8386,#cdd0d1,#8d9194,#d5d7d8,#85898c,#c9ccce)"></div></foreignObject>`
+    + `<circle cx="${x}" cy="${y}" r="6.8" fill="#3a3e41"/><circle cx="${x}" cy="${y}" r="5.2" fill="#fff"/>`; };
+const SEG = { 0: 63, 1: 6, 2: 91, 3: 79, 4: 102, 5: 109, 6: 125, 7: 7, 8: 127, 9: 111, '-': 64, M: 55, A: 119, N: 84 };
+function display(t) {
+  const cells = []; for (const c of t) if (c === '.' && cells.length) cells[cells.length - 1][1] = 1; else cells.push([SEG[c] || 0, 0]);
+  while (cells.length < 3) cells.unshift([0, 0]);
+  const L = [[0, 0, 24, 0], [24, 0, 24, 23], [24, 23, 24, 46], [0, 46, 24, 46], [0, 23, 0, 46], [0, 0, 0, 23], [0, 23, 24, 23]];
+  $('#disp').innerHTML = `<title>Display: ${t}</title>` + cells.map(([b, d], i) => `<g transform="translate(${29 + i * 35} 15) skewX(-5)" stroke-width="4.6">` +
+    L.map(([a, y, c, e], j) => { const h = y === e ? 3.2 : 0, v = h ? 0 : 3.2; return `<line x1="${a + h}" y1="${y + v}" x2="${c - h}" y2="${e - v}" stroke="${b >> j & 1 ? '#ff3022' : '#301214'}"/>`; }).join('') +
+    `<circle cx="30" cy="46" r="2.6" fill="${d ? '#ff3022' : '#301214'}"/></g>`).join('');
+}
+let turning = null;
+function drawDial() {
+  const el = $('#dial'), W = el.clientWidth || 560, H = 290, cx = W / 2, cy = H / 2, R = Math.min(H * .36, W / 2 - 84), r = R * .8; el.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  let s = `<g transform="translate(${cx - r} ${cy - r}) scale(${r / 50})">${knobSvg(-90 + 30 * S.sound.mode)}</g>`;
+  MODES.forEach((m, i) => { const a = (-90 + 30 * i) * Math.PI / 180, c = Math.cos(a), n = Math.sin(a), on = i === S.sound.mode, q = R + H * .05;
+    const anchor = c < -.2 ? 'end' : c > .2 ? 'start' : 'middle', x = cx + c * q + (c < -.2 ? -4 : c > .2 ? 4 : 0), y = cy + n * (q + H * .03);
+    s += `<circle cx="${cx + c * R}" cy="${cy + n * R}" r="3.4" fill="${on ? '#fff' : '#0c161c'}"/><text x="${x}" y="${y + 5}" text-anchor="${anchor}" class="${on ? 'on' : ''}">${m[0] === 'Vintage Phaser' ? `<tspan x="${x}">Vintage</tspan><tspan x="${x}" dy="16">Phaser</tspan>` : m[0]}</text>`; });
+  el.innerHTML = s; const t = el.querySelector('text.on'), b = t.getBBox(), k = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+  k.setAttribute('x', b.x - 6); k.setAttribute('y', b.y - 2); k.setAttribute('width', b.width + 12); k.setAttribute('height', b.height + 4); k.setAttribute('fill', '#0c161c'); t.before(k);
+  el.setAttribute('aria-valuenow', S.sound.mode + 1); el.setAttribute('aria-valuetext', MODES[S.sound.mode][0]);
+}
+function draw(list) {
+  const s = S.sound, p = S.presets[S.current], ed = p.sound && !same(p.sound, s);
+  $$('.knob').forEach(el => { const k = el.dataset.k, i = knobInfo(k), v = s[k];
+    el.innerHTML = `<span>${i[0]}</span><svg viewBox="0 0 100 103">${knobSvg(135 + 270 * v / 127)}</svg><output>${valueText(k)}</output>`;
+    el.setAttribute('aria-label', i[0] + ', ' + i[1]); el.setAttribute('aria-valuenow', v); el.setAttribute('aria-valuetext', valueText(k)); });
+  display(turning ? String(pct(s[turning])) : label(S.current)); drawDial();
+  $('#fx').classList.toggle('on', S.on); $('#fx').setAttribute('aria-pressed', S.on);
+  $('#mode-note').hidden = S.pending === null || !out; if (S.pending !== null) $('#mode-note span').textContent = `Turn MODE on the pedal to ${MODES[S.pending][0]}`;
+  $('#cur strong').textContent = !S.current ? 'Manual' : p.sound ? `${S.current}  ${p.name || 'Untitled'}` : `${S.current}  Empty`;
+  const st = !S.current ? ["The panel's own knobs", 'mute'] : ed ? ['Changed', 'amber'] : p.sync === 'SYNCED' ? ['Saved in the pedal', 'good'] : p.sound ? ['Only here', 'amber'] : ['Store the current sound here', 'mute'];
+  $('#cur small').textContent = st[0]; $('#cur small').style.color = `var(--${st[1]})`;
+  $('#revert').hidden = !ed; $('#save').hidden = ed || !p.sound || p.sync === 'SYNCED'; $('#save').disabled = $('#send').disabled = !out;
+  $('#mname').textContent = MODES[s.mode][0]; $('#guide').innerHTML = KN.map(k => { const i = knobInfo(k); return `<tr><td>${i[0]}</td><td>${i[1]}</td><td>${valueText(k)}</td></tr>`; }).join('');
+  if (list) drawList(); else $$('#list button').forEach(b => b.classList.toggle('cur', +b.dataset.n === S.current));
+}
+function drawList() {
+  $('#list').innerHTML = S.presets.map(p => { const n = p.number, m = reserved(n);
+    return `<button data-n="${n}" class="${m !== null ? '' : p.sync} ${n === S.current ? 'cur' : ''}" ${m !== null ? 'disabled' : ''}><span class="n">${n || 'MAN'}</span><span>${m !== null ? MODES[m][0] + ' (mode memory)' : !n ? 'Manual' : p.sound ? `${esc(p.name || 'Untitled')}<small>${summary(p.sound)}</small>` : '—'}</span></button>`; }).join('');
+  $('#mm').checked = S.mm; $('#mmset').hidden = !S.mm; $('#mb').value = S.base; $('#ch').value = S.channel;
+  $('#modes').innerHTML = MODES.map((m, i) => `<button data-m="${i}"><b>${label(S.base + i)}</b>${m[0]}</button>`).join('');
+  $('#ccs').innerHTML = Object.entries(CTL).map(([c, d]) => `<label>${d[0]} <span class="hint">${d[1]}</span><input type="number" data-c="${c}" min="1" max="95" value="${S.cc[c]}"></label>`).join('');
+}
+const change = () => { keep(); draw(true); };
+
+/* ---- controls ---- */
+function setKnob(k, v) { v = clamp(Math.round(v), 0, 127); if (v === S.sound[k]) return; S.sound = { ...S.sound, [k]: v }; cc(KEYS[k], v); keep(); draw(); }
+function setMode(m) { m = (m + 12) % 12; if (m === S.sound.mode) return; S.sound = { ...S.sound, mode: m }; keep(); draw(); sendAll(150); }
+$$('.knob').forEach(el => { const k = el.dataset.k; let at = null, end;
+  Object.entries({ tabindex: 0, role: 'slider', 'aria-valuemin': 0, 'aria-valuemax': 127 }).forEach(a => el.setAttribute(...a));
+  const stop = () => { at = null; turning = null; draw(); };
+  el.onpointerdown = e => { el.setPointerCapture(e.pointerId); at = [e.clientX, e.clientY, S.sound[k]]; };
+  el.onpointermove = e => { if (at) { turning = k; setKnob(k, at[2] + (e.clientX - at[0] + at[1] - e.clientY) / 1.5); } };
+  el.onpointerup = el.onpointercancel = stop; el.ondblclick = () => setKnob(k, 64);
+  const nudge = d => { turning = k; setKnob(k, S.sound[k] + d); clearTimeout(end); end = setTimeout(stop, 700); };
+  el.addEventListener('wheel', e => { e.preventDefault(); nudge(-Math.sign(e.deltaY) * 2); }, { passive: false });
+  el.onkeydown = e => { const d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 10, PageDown: -10 }[e.key]; if (d) { e.preventDefault(); nudge(d); } };
+});
+{ const el = $('#dial'); let down = false;
+  const at = e => { const b = el.getBoundingClientRect(), H = b.height, x = e.clientX - b.left - b.width / 2, y = e.clientY - b.top - H / 2, d = x * x + y * y; if (d < H * H * .004) return;
+    if (d < H * H * .16) return setMode(Math.round(((Math.atan2(y, x) * 180 / Math.PI + 450) % 360) / 30) % 12);
+    let best = 0, bd = 1e9; MODES.forEach((_, i) => { const a = (-90 + 30 * i) * Math.PI / 180, c = Math.cos(a);   // on the names: by side and height
+      if (Math.abs(x) < H * .13 ? Math.abs(c) > .2 : c * x <= 0 || Math.abs(c) < .2) return; const q = Math.abs(y - Math.sin(a) * H * .44); if (q < bd) { bd = q; best = i; } }); setMode(best); };
+  el.onpointerdown = e => { down = true; el.setPointerCapture(e.pointerId); at(e); }; el.onpointermove = e => { if (down) at(e); }; el.onpointerup = el.onpointercancel = () => { down = false; };
+  el.onkeydown = e => { const d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); setMode(S.sound.mode + d); } }; }
+$('#fx').onclick = () => { S.on = !S.on; cc('EFFECT', S.on ? 127 : 0); draw(); };
+const press = async c => { cc(c, 127); await sleep(30); cc(c, 0); };
+let taps = [], beat;
+function tap() {
+  press('MEM_TAP'); const now = performance.now(); if (taps.length && now - taps[taps.length - 1] > 2000) taps = []; taps.push(now); taps = taps.slice(-4);
+  if (taps.length > 1) { const ms = Math.max(130, (now - taps[0]) / (taps.length - 1)), l = $('#tap'); clearInterval(beat);
+    const b = () => { l.classList.add('on'); setTimeout(() => l.classList.remove('on'), 90); }; b(); beat = setInterval(b, ms); }
+}
+$('#tap').onpointerdown = tap; $('#tap').onkeydown = e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); tap(); } };
+$$('[data-press]').forEach(b => b.onclick = () => press(b.dataset.press));
+$('#ex').oninput = e => cc('EXP', +e.target.value);
+function select(n) {
+  if (n && !storable(n)) return; job++; S.current = n; const p = S.presets[n];
+  if (!n || p.sync === 'SYNCED') { if (n) S.sound = { ...p.sound }; pc(n); S.on = true; S.pending = null; S.pedalMode = n ? p.sound.mode : null; }
+  else if (p.sound) { S.sound = { ...p.sound }; sendAll(); }
+  keep(); draw();
+}
+const step = d => { let n = S.current; do n = (n + d + SLOTS) % SLOTS; while (reserved(n) !== null); select(n); };
+$('#prev').onclick = () => step(-1); $('#next').onclick = () => step(1); $('#list').onclick = e => { const b = e.target.closest('button'); if (b) select(+b.dataset.n); };
+$('#revert').onclick = () => { S.sound = { ...S.presets[S.current].sound }; keep(); draw(); sendAll(); }; $('#send').onclick = () => sendAll();
+$('#mode-done').onclick = () => { S.pedalMode = S.sound.mode; sendAll(); };
+function ask(title, body, buttons) {
+  const d = $('#dlg'); d.querySelector('h2').textContent = title; d.querySelector('.body').innerHTML = body; d.returnValue = '';
+  d.querySelector('.row').innerHTML = buttons.map(([v, t]) => `<button value="${v}" class="${v === 'ok' ? 'main' : ''}">${t}</button>`).join(''); d.showModal();
+  return new Promise(r => d.addEventListener('close', () => r(d.returnValue === 'ok'), { once: true }));
+}
+$('#store').onclick = async () => {
+  const free = S.presets.find(p => storable(p.number) && !p.sound), n0 = storable(S.current) ? S.current : free ? free.number : 5;
+  if (!await ask('Store sound', `<label>Memory 1–127<input type="number" id="sn" min="1" max="127" value="${n0}"></label><label>Name<input type="text" id="nm" maxlength="40" value="${esc(S.presets[n0].name)}"></label>`, [['no', 'Cancel'], ['ok', 'Store']])) return;
+  const n = +$('#sn').value; if (!storable(n)) { await ask('Not stored', '<p>Choose a free memory from 1 to 127.</p>', [['ok', 'OK']]); return; }
+  S.presets[n] = { number: n, name: $('#nm').value.trim(), sound: { ...S.sound }, sync: 'EDITED' }; S.current = n; change();
+};
+$('#save').onclick = async () => {
+  const n = S.current; if (!S.on) { S.on = true; cc('EFFECT', 127); } await sendAll();
+  if (S.pending !== null) { if (!await ask('Set MODE', `<p>Turn MODE on the pedal to <b>${MODES[S.pending][0]}</b>.</p>`, [['no', 'Cancel'], ['ok', 'Done']])) return; S.pedalMode = S.sound.mode; await sendAll(); }
+  if (await ask(`Save to memory ${n}`, `<ol><li>Hold MEMORY until the display shows Wrt.</li><li>Turn RATE until it shows <b>${label(n)}</b>.</li><li>Hold MEMORY again to write it.</li></ol>`, [['no', 'Cancel'], ['ok', 'Saved']])) { S.presets[n].sync = 'SYNCED'; change(); }
+};
+$('#exp').onclick = () => {
+  const data = { app: 'MD-200 Control', type: 'backup', version: 1, device: 'md200', settings: { midiChannel: S.channel, modeMemories: S.mm, modeBase: S.base, cc: S.cc },
+    presets: S.presets.filter(p => p.sound).map(p => ({ ...p, sound: { ...p.sound, modeName: MODES[p.sound.mode][0] } })) };
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })); a.download = 'md200-backup.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+};
+$('#imp').onclick = () => $('#file').click();
+$('#file').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const r = JSON.parse(await f.text()); if (r.device !== 'md200') throw Error('This is not an MD-200 Control file.');
+    if (r.type === 'backup') {
+      if (!await ask('Restore backup', '<p>This replaces the library and settings here.</p>', [['no', 'Cancel'], ['ok', 'Restore']])) return;
+      const s = r.settings || {}; S.presets = readPresets(r.presets); S.channel = num(s.midiChannel, S.channel, 0, 15); S.mm = !!s.modeMemories; S.base = num(s.modeBase, S.base, 1, MAXBASE); if (s.cc) S.cc = readCc(s.cc);
+      if (reserved(S.current) !== null) S.current = 0;
+    } else { const slots = S.presets.filter(p => storable(p.number) && !p.sound).map(p => p.number);
+      (r.presets || []).filter(p => p.sound).forEach((p, i) => { if (slots[i]) S.presets[slots[i]] = { number: slots[i], name: String(p.name || ''), sound: readSound(p.sound), sync: 'EDITED' }; }); }
+    change();
+  } catch (x) { ask('Import failed', `<p>${esc(x.message)}</p>`, [['ok', 'OK']]); }
+};
+$('#mm').onchange = e => { S.mm = e.target.checked; S.pending = null; if (reserved(S.current) !== null) S.current = 0; change(); };
+$('#mb').onchange = e => { S.base = num(+e.target.value, S.base, 1, MAXBASE); if (reserved(S.current) !== null) S.current = 0; change(); };
+$('#modes').onclick = e => { const b = e.target.closest('button'); if (!b) return; const m = +b.dataset.m; job++; pc(S.base + m); S.on = true; S.pedalMode = m; S.sound = { ...S.sound, mode: m }; keep(); draw(); };
+$('#ccs').onchange = e => { const n = +e.target.value; if (validCc(n)) S.cc[e.target.dataset.c] = n; change(); };
+$('#ch').innerHTML = Array.from({ length: 16 }, (_, i) => `<option value="${i}">${i + 1}</option>`).join(''); $('#ch').onchange = e => { S.channel = +e.target.value; keep(); };
+$('#out').onchange = $('#in').onchange = pick; $('#connect').onclick = connect;
+if (!navigator.requestMIDIAccess) { $('#nomidi').hidden = false; $('#connect').disabled = true; }
+{ // metal flakes in the paint
+  const c = document.createElement('canvas'); c.width = c.height = 160; const g = c.getContext('2d');
+  for (let i = 0; i < 1500; i++) { const a = Math.random(); g.fillStyle = a > .5 ? `rgba(255,255,255,${(a - .4) * .22})` : `rgba(0,0,0,${a * .16})`; g.fillRect(Math.random() * 160, Math.random() * 160, 1, 1); }
+  $('#panel').style.backgroundImage = `url(${c.toDataURL()})`; }
+draw(true); addEventListener('resize', drawDial);
+{ const b = $('#list .cur'); if (b) $('#list').scrollTop = b.offsetTop - $('#list').offsetTop - 60; }
+</script>
+</body>
+</html>
