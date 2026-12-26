@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: write
+  actions: write   # to delete old build artifacts
 
 jobs:
   build:
@@ -68,3 +69,21 @@ jobs:
             gh release create "$TAG" "MD200Control-$VERSION.apk" MD200Control.apk --target "$GITHUB_SHA" \
               --title "MD-200 Control $VERSION" --notes "Built from ${GITHUB_SHA::7}." --latest
           fi
+
+      - name: Keep only the latest build
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Releases, with their tags: only once this version is out.
+          TAG="v$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release list --limit 100 --json tagName --jq '.[].tagName' | { grep -vxF "$TAG" || true; } |
+              while read -r old; do gh release delete "$old" --yes --cleanup-tag; done
+            git ls-remote --tags origin 'v*' | sed 's#.*refs/tags/##; s#\^{}$##' | sort -u | { grep -vxF "$TAG" || true; } |
+              while read -r old; do git push origin ":refs/tags/$old"; done
+          fi
+          # Artifacts: the newest of each name.
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" \
+            --jq '.artifacts | group_by(.name)[] | sort_by(.created_at) | .[:-1][].id' |
+            while read -r id; do gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$id"; done
