@@ -1,6 +1,10 @@
 package se.jonsolberg.md200.ui
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -30,11 +34,14 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -208,15 +215,31 @@ private const val PART_MARGIN = 2.9f
 
 // ------------------------------------------------------------------ knob
 
-/** The knob artwork with its white dot; [r] is the radius, [angle] is in degrees clockwise from the right. */
-private fun DrawScope.drawKnob(image: ImageBitmap, small: Boolean, r: Float, angle: Float) {
-    drawPart(image, r * PART_MARGIN)
-    val a = Math.toRadians(angle.toDouble())
-    val cap = center - Offset(0f, r * if (small) 0.13f else 0.10f)
-    val dot = cap + Offset(cos(a).toFloat(), sin(a).toFloat()) * (r * if (small) 0.65f else 0.56f)
-    val dr = r * if (small) 0.115f else 0.10f
-    drawCircle(Color.Black.copy(alpha = 0.45f), dr * 1.22f, dot + Offset(0f, dr * 0.08f))
-    drawCircle(Color(0xFFF7F6F3), dr, dot)
+/** The skirt has 48 ridges; its artwork is a strip of 5 pictures that together turn it by one ridge. */
+private const val RIDGE_DEGREES = 360f / 48
+private const val KNOB_FRAMES = 5
+
+/**
+ * A knob of radius [r] turned to [angle], in degrees clockwise from the right. The light stays put
+ * in [knob] while the ridges step round and the brushed [cap], with its dot, rotates.
+ */
+private fun DrawScope.drawKnob(knob: ImageBitmap, cap: ImageBitmap, small: Boolean, r: Float, angle: Float) {
+    val frame = (((angle % RIDGE_DEGREES + RIDGE_DEGREES) % RIDGE_DEGREES) / RIDGE_DEGREES * KNOB_FRAMES).toInt().coerceIn(0, KNOB_FRAMES - 1)
+    val w = knob.width / KNOB_FRAMES
+    val side = (r * PART_MARGIN).roundToInt()
+    drawImage(
+        knob, srcOffset = IntOffset(frame * w, 0), srcSize = IntSize(w, knob.height),
+        dstOffset = IntOffset((center.x - side / 2f).roundToInt(), (center.y - side / 2f).roundToInt()),
+        dstSize = IntSize(side, side), filterQuality = FilterQuality.Medium,
+    )
+    val c = center - Offset(0f, r * if (small) 0.13f else 0.10f)
+    val d = (2 * r * if (small) 0.86f else 0.739f).roundToInt()
+    rotate(angle, c) {
+        drawImage(
+            cap, dstOffset = IntOffset((c.x - d / 2f).roundToInt(), (c.y - d / 2f).roundToInt()),
+            dstSize = IntSize(d, d), filterQuality = FilterQuality.Medium,
+        )
+    }
 }
 
 /** Steel-capped knob, 0..127. Drag up/right to turn clockwise, double-tap to centre. */
@@ -238,6 +261,10 @@ fun PedalKnob(
     LaunchedEffect(value) { if (!dragging) accum = value.toFloat() }
     val pxPerStep = with(LocalDensity.current) { 1.5.dp.toPx() }
     val image = ImageBitmap.imageResource(if (small) R.drawable.pedal_knob_small else R.drawable.pedal_knob)
+    val cap = ImageBitmap.imageResource(R.drawable.pedal_cap)
+    val haptics = LocalHapticFeedback.current
+    // Follows the finger at once; glides when a preset or the pedal moves it.
+    val angle by animateFloatAsState(125f + 290f * value / 127f, if (dragging) snap() else tween(260), label = "knob")
     fun stop() { dragging = false; turning(false) }
 
     Canvas(
@@ -256,11 +283,14 @@ fun PedalKnob(
                     c.consume()
                     accum = (accum + (d.x - d.y) / pxPerStep).coerceIn(0f, 127f)
                     val nv = accum.roundToInt()
-                    if (nv != latest) change(nv)
+                    if (nv != latest) {
+                        if (nv / 5 != latest / 5) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        change(nv)
+                    }
                 }
             }
             .pointerInput(Unit) { detectTapGestures(onDoubleTap = { change(64) }) },
-    ) { drawKnob(image, small, size.minDimension / 2, 125f + 290f * value / 127f) }
+    ) { drawKnob(image, cap, small, size.minDimension / 2, angle) }
 }
 
 // ------------------------------------------------------------------ mode dial
@@ -285,6 +315,15 @@ fun ModeDial(selected: Int, name: String, onSelect: (Int) -> Unit, modifier: Mod
     val select by rememberUpdatedState(onSelect)
     val now by rememberUpdatedState(selected)
     val image = ImageBitmap.imageResource(R.drawable.pedal_knob)
+    val cap = ImageBitmap.imageResource(R.drawable.pedal_cap)
+    val haptics = LocalHapticFeedback.current
+    // Goes the short way round, also past the top.
+    val angle = remember { Animatable(-90f + 30f * selected) }
+    LaunchedEffect(selected) {
+        val from = angle.value
+        val turn = ((-90f + 30f * selected - from) % 360f + 540f) % 360f - 180f
+        angle.animateTo(from + turn, tween(160))
+    }
 
     fun pick(p: Offset, w: Float, h: Float) {
         val u = w / DIAL_WIDTH
@@ -302,7 +341,10 @@ fun ModeDial(selected: Int, name: String, onSelect: (Int) -> Unit, modifier: Mod
                 x * x * 0.3f + (m.y - dy) * (m.y - dy)
             }
         }
-        if (i != now) select(i)
+        if (i != now) {
+            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            select(i)
+        }
     }
 
     Canvas(
@@ -319,7 +361,7 @@ fun ModeDial(selected: Int, name: String, onSelect: (Int) -> Unit, modifier: Mod
             },
     ) {
         val u = size.width / DIAL_WIDTH
-        drawKnob(image, small = false, r = 47f * u, angle = -90f + 30f * selected)
+        drawKnob(image, cap, small = false, r = 47f * u, angle = angle.value)
         // The names are printed on the artwork; the chosen one is lit on top of its print.
         val m = MODE_NAMES[selected]
         val fs = (15f * u).toSp()

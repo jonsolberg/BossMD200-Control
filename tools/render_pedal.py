@@ -60,8 +60,10 @@ def over8(dst, src, cx, cy):  # composite BGRA uint8 src centred on dst (BGR), p
 
 
 # ---------------------------------------------------------------- knobs
-def knob(r, flange):
-    """r = outer radius. The camera sits a little below the axis, so the cap is shifted up over the skirt."""
+TEETH, FRAMES = 48, 5          # a strip of FRAMES pictures turns the skirt by one tooth
+
+def knob(r, flange, phase=0):
+    """The parts that don't turn: foot, light and shade; the skirt is turned by phase teeth. r = outer radius. The camera sits a little below the axis, so the cap is shifted up over the skirt."""
     x, y, ss = grid(r * 2.9)
     rgb, a = np.zeros(x.shape + (3,), np.float32), np.zeros_like(x)
     # shadow, falling down
@@ -83,24 +85,40 @@ def knob(r, flange):
         rr, yy = sr + (cap_r * 1.05 - sr) * t, cy + (cap_y - cy) * t
         dx, dy = x, y - yy
         an = np.arctan2(dy, dx); dist = np.hypot(dx, dy)
-        teeth = .5 + .5 * np.cos(an * 64)
+        teeth = .5 + .5 * np.cos(an * TEETH - phase * 2 * math.pi)
         side = np.clip(np.sin(an), 0, 1)                    # lower edge catches the light
         glint = np.exp(-((an - 1.12) / .16) ** 2) + np.exp(-((an - 2.02) / .16) ** 2)
-        v = .035 + teeth * (.05 + .16 * side * (.35 + .65 * t)) + teeth * glint * .30 + .10 * np.exp(-((an + 1.57) / .6) ** 2) * (1 - t)
+        v = .035 + teeth * (.07 + .24 * side * (.35 + .65 * t)) + teeth * glint * .30 + .10 * np.exp(-((an + 1.57) / .6) ** 2) * (1 - t)
         rgb, a = over(rgb, a, np.repeat(v[..., None], 3, 2) * np.array([1, 1.0, 1.05]), edge(dist - rr))
     # turned steel cap
     dx, dy = x, y - cap_y
     dist, an = np.hypot(dx, dy), np.arctan2(dy, dx)
     rgb, a = over(rgb, a, (.03, .03, .035), edge(dist - cap_r * 1.035))
-    streak = np.interp((an + math.pi) / (2 * math.pi) * 720, np.arange(721), cv2.GaussianBlur(np.tile(rng.normal(size=720), 3)[None].astype(np.float32), (0, 0), 2.2)[0][720:1441])
-    grooves = np.interp(dist / cap_r * 260, np.arange(400), rng.normal(size=400))
     wrap = lambda c, w: sum(np.exp(-((an - c + k * 2 * math.pi) / w) ** 2) for k in (-1, 0, 1))
     v = .335 + .50 * (wrap(-.05, .55) + wrap(math.pi - .05, .55)) + .17 * (wrap(.95, .22) + wrap(-2.2, .22)) + .06 * wrap(-1.0, .2) - .10 * wrap(-1.72, .16) - .08 * wrap(1.45, .2)
-    v = v + (streak * .055 + grooves * .016) * smooth(0, .25, dist / cap_r) + .03 * (1 - dist / cap_r)
+    v = v + .03 * (1 - dist / cap_r)
     bevel = np.exp(-((dist - cap_r * .972) / (cap_r * .018)) ** 2)
     v = v * (1 - .35 * bevel) + bevel * (.34 - .30 * np.sin(an))
     rgb, a = over(rgb, a, np.clip(v, 0, 1)[..., None] * np.array([1.02, .985, .97]), edge(dist - cap_r))
     return finish(np.clip(rgb, 0, 1).astype(np.float32), a.astype(np.float32), ss), cap_r / r, cap_y / r
+
+
+def strip(r, flange):
+    return np.hstack([knob(r, flange, f / FRAMES)[0] for f in range(FRAMES)])
+
+def cap(r):
+    """The turned face with its dot, pointing right, laid over the knob and rotated: brush marks as dark and light veils."""
+    x, y, ss = grid(r * 2)
+    d, t = np.hypot(x, y) / r, (np.arctan2(y, x) / (2 * math.pi)) % 1
+    n = 1440; noise = np.zeros(n, np.float32)
+    for sig, amt in ((2, .42), (9, .55), (34, .75)):
+        q = cv2.GaussianBlur(np.tile(rng.normal(size=n), 3)[None].astype(np.float32), (0, 0), sig)[0][n:2 * n]; noise += q / q.std() * amt
+    v = np.interp(t * n, np.arange(n + 1), np.append(noise, noise[0])) * .105 * smooth(0, .22, d) + np.interp(d * 230, np.arange(400), rng.normal(size=400)) * .02
+    rgb, a = np.repeat((v > 0).astype(np.float32)[..., None], 3, 2), np.clip(np.abs(v) * np.where(v > 0, .85, 1.25), 0, .6) * edge((d - .965) * r)
+    q = np.hypot(x - r * .76, y)
+    rgb, a = over(rgb, a, (.05, .05, .055), edge(q - r * .165) * .62)
+    rgb, a = over(rgb, a, (.97, .965, .95), edge(q - r * .135))
+    return finish(rgb.astype(np.float32), a.astype(np.float32), ss)
 
 
 # ---------------------------------------------------------------- footswitch
@@ -252,16 +270,15 @@ def icon(parts):
     def rr(px, py, pw, ph, r, col): nonlocal rgb, a; rgb, a = over(rgb, a, col, edge(rrect(x, y, px, py, pw, ph, r), .1))
     rr(x0 + 9.2, y0 + 8, 12.2, 8.4, .9, (.07, .03, .035))
     img = (np.dstack([rgb[..., ::-1], a]) * 255 + .5).astype(np.uint8)
-    def put(src, px, py, size):
+    def put(src, px, py, size, turn=None):
+        if turn is not None: src = cv2.warpAffine(src, cv2.getRotationMatrix2D((src.shape[1] / 2 - .5, src.shape[0] / 2 - .5), -turn, 1), src.shape[1::-1], flags=cv2.INTER_CUBIC)
         s = cv2.resize(src, (int(size * u),) * 2, interpolation=cv2.INTER_AREA).astype(np.float32); hh = s.shape[0]
         X, Y = int(px * u - hh / 2), int(py * u - hh / 2); q = img[Y:Y + hh, X:X + hh].astype(np.float32); sa = s[..., 3:] / 255
         q[..., :3] = s[..., :3] * sa + q[..., :3] * (1 - sa); img[Y:Y + hh, X:X + hh] = q
-    big, foot_up = parts
-    def dot(px, py, r):
-        q = edge(np.hypot(x - px, y - py) - r, .1)[..., None]; img[..., :3] = (img[..., :3] * (1 - q) + 252 * q).astype(np.uint8)
+    big, foot_up, face = parts
     for px, py, r, ang in ((22.6, 8, 4.4, -120), (36.6, 8, 4.4, -60), (10, 22.6, 6.2, -90), (25.2, 23, 3.7, -140), (36.8, 23, 3.7, -40)):
-        put(big, x0 + px + (0 if py > 9 else 1), y0 + py, r * 2.9); t = math.radians(ang)
-        dot(x0 + px + (0 if py > 9 else 1) + r * .5 * math.cos(t), y0 + py - r * .1 + r * .5 * math.sin(t), r * .12)
+        px += 0 if py > 9 else 1
+        put(big, x0 + px, y0 + py, r * 2.9); put(face, x0 + px, y0 + py - r * .1, r * 2 * .739, ang)
     s = cairo.ImageSurface(cairo.FORMAT_ARGB32, N, N); c = cairo.Context(s); c.scale(u, u); c.set_source_rgb(1, .20, .13); c.set_line_width(.95); c.set_line_cap(cairo.LINE_CAP_ROUND)
     SEG = {'2': 'abged', '0': 'abcdef'}
     for i, ch in enumerate('200'):
@@ -289,7 +306,7 @@ if __name__ == '__main__':
     big, cr, cy = knob(49, True); small, sr, sy = knob(39, False); mode, mr, my = knob(47, True)
     print('cap centre / radius:', [round(v, 3) for v in (cy, cr, sy, sr, my, mr)])
     save('pedal_panel', panel(fam), 78)
-    for n, i in (('pedal_knob', big), ('pedal_knob_small', small), 
+    for n, i in (('pedal_knob', strip(49, True)), ('pedal_knob_small', strip(39, False)), ('pedal_cap', cap(49 * .739)), 
                  ('pedal_button', push(False)), ('pedal_button_down', push(True)), ('pedal_led_red', glow((34, 34), (1, .10, .28), 5.6, 'led')),
                  ('pedal_led_green', glow((34, 34), (.10, .95, .50), 5.6, 'led')), ('pedal_bar_lit', glow((160, 54), (1, .09, .29), 9, 'bar'))): save(n, i)
-    icon((big, foot(44)))
+    icon((big, foot(44), cap(49 * .739)))

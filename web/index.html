@@ -43,11 +43,15 @@ select,input[type=text],input[type=number]{border:1px solid var(--line);backgrou
 #panel button{border:0;padding:0;background:none;border-radius:50%;touch-action:manipulation}
 #panel .art{pointer-events:none;background:center/100% 100% no-repeat}
 #panel :focus-visible{outline:2px solid #fff;outline-offset:2px}
-.art::before,.knob::before,.push::before,#dial .k{content:"";position:absolute;background:center/100% 100% no-repeat;pointer-events:none}
+.art::before,.push::before{content:"";position:absolute;background:center/100% 100% no-repeat;pointer-events:none}
 /* artwork reaches 1.45 radii out, for the shadows */
 .knob{border-radius:50%;touch-action:none;cursor:grab}.knob:active{cursor:grabbing}
-.knob::before{inset:-22.5%;background-image:url(img/pedal_knob.webp)}.knob.p::before{background-image:url(img/pedal_knob_small.webp)}
-.dot{position:absolute;border-radius:50%;background:#f7f6f3;box-shadow:0 0 0 calc(1 * var(--u)) rgba(0,0,0,.4);transform:translate(-50%,-50%);width:10%;height:10%}
+/* light and foot stay put; the ridges step through a strip of 5 pictures and the brushed cap turns */
+.base,.cap{position:absolute;pointer-events:none;background-repeat:no-repeat}
+.base{inset:-22.5%;background-image:url(img/pedal_knob.webp);background-size:500% 100%;background-position:calc(var(--f,0) * 25%) 0}
+.cap{left:50%;top:45%;width:73.9%;height:73.9%;margin:-36.95% 0 0 -36.95%;background-image:url(img/pedal_cap.webp);background-size:100% 100%;transition:transform .22s ease-out}
+.p .base{background-image:url(img/pedal_knob_small.webp)}.p .cap{top:43.5%;width:86%;height:86%;margin:-43% 0 0 -43%}
+.turn .cap{transition:none}
 /* the chrome switch from Iridium Control */
 .foot i{position:absolute;border-radius:50%;transition:transform .06s}
 .foot .sh{inset:1%;background:rgba(0,0,0,.5);transform:translate(2%,4%);filter:blur(1.5px)}
@@ -60,8 +64,8 @@ select,input[type=text],input[type=number]{border:1px solid var(--line);backgrou
 .led{background-image:url(img/pedal_led_red.webp)!important}.led.g{background-image:url(img/pedal_led_green.webp)!important}.lit{background-image:url(img/pedal_bar_lit.webp)!important}
 .art:not(.on){visibility:hidden}
 #dial{touch-action:none;cursor:pointer;border-radius:8px}
-#dial .k{left:50%;top:50%;width:calc(136.3 * var(--u));height:calc(136.3 * var(--u));transform:translate(-50%,-50%);background-image:url(img/pedal_knob.webp)}
-#dial .dot{width:calc(9.4 * var(--u));height:calc(9.4 * var(--u))}#dial .mk{width:calc(5.8 * var(--u));height:calc(5.8 * var(--u));background:#fff;box-shadow:none}
+#dial .k{position:absolute;left:50%;top:50%;width:calc(94 * var(--u));height:calc(94 * var(--u));transform:translate(-50%,-50%)}
+#dial .mk{position:absolute;border-radius:50%;transform:translate(-50%,-50%);width:calc(5.8 * var(--u));height:calc(5.8 * var(--u));background:#fff}
 #dial b{position:absolute;font:700 calc(15 * var(--u))/1 Panel,"Arial Narrow",sans-serif;color:#fff;background:#131d25;padding:calc(1.5 * var(--u)) calc(4 * var(--u));border-radius:calc(3 * var(--u));white-space:pre}
 .pre-load{position:absolute;width:0;height:0;overflow:hidden;background:url(img/pedal_button_down.webp),url(img/pedal_led_red.webp),url(img/pedal_led_green.webp)}
 .desc{font-size:12.5px;color:var(--muted);margin-top:4px}
@@ -122,13 +126,13 @@ dialog{width:calc(100% - 32px)}dialog label{display:block;margin-bottom:10px}dia
 <div>
   <div id="wrap"><div id="panel">
     <svg id="disp" viewBox="0 0 146 88" role="img" style="--x:121;--y:122;--w:146;--h:88"></svg>
-    <div class="knob" data-k="rate" style="--x:263;--y:122;--w:98;--h:98"></div><output data-v="rate" style="--x:263;--y:181"></output>
-    <div class="knob" data-k="depth" style="--x:390;--y:122;--w:98;--h:98"></div><output data-v="depth" style="--x:390;--y:181"></output>
-    <div class="knob" data-k="level" style="--x:516;--y:122;--w:98;--h:98"></div><output data-v="level" style="--x:516;--y:181"></output>
-    <div id="dial" tabindex="0" role="slider" aria-label="MODE" aria-valuemin="1" aria-valuemax="12" style="--x:120;--y:274;--w:240;--h:172"></div>
-    <output data-p="1" style="--x:285;--y:223"></output><div class="knob p" data-k="param1" style="--x:285;--y:272;--w:78;--h:78"></div><output data-v="param1" style="--x:285;--y:320"></output>
-    <output data-p="2" style="--x:401;--y:223"></output><div class="knob p" data-k="param2" style="--x:401;--y:272;--w:78;--h:78"></div><output data-v="param2" style="--x:401;--y:320"></output>
-    <output data-p="3" style="--x:517;--y:223"></output><div class="knob p" data-k="param3" style="--x:517;--y:272;--w:78;--h:78"></div><output data-v="param3" style="--x:517;--y:320"></output>
+    <div class="knob" data-k="rate" style="--x:263;--y:122;--w:98;--h:98"><i class="base"></i><i class="cap"></i></div><output data-v="rate" style="--x:263;--y:181"></output>
+    <div class="knob" data-k="depth" style="--x:390;--y:122;--w:98;--h:98"><i class="base"></i><i class="cap"></i></div><output data-v="depth" style="--x:390;--y:181"></output>
+    <div class="knob" data-k="level" style="--x:516;--y:122;--w:98;--h:98"><i class="base"></i><i class="cap"></i></div><output data-v="level" style="--x:516;--y:181"></output>
+    <div id="dial" tabindex="0" role="slider" aria-label="MODE" aria-valuemin="1" aria-valuemax="12" style="--x:120;--y:274;--w:240;--h:172"><div class="k"><i class="base"></i><i class="cap"></i></div><i class="mk"></i><b></b></div>
+    <output data-p="1" style="--x:285;--y:223"></output><div class="knob p" data-k="param1" style="--x:285;--y:272;--w:78;--h:78"><i class="base"></i><i class="cap"></i></div><output data-v="param1" style="--x:285;--y:320"></output>
+    <output data-p="2" style="--x:401;--y:223"></output><div class="knob p" data-k="param2" style="--x:401;--y:272;--w:78;--h:78"><i class="base"></i><i class="cap"></i></div><output data-v="param2" style="--x:401;--y:320"></output>
+    <output data-p="3" style="--x:517;--y:223"></output><div class="knob p" data-k="param3" style="--x:517;--y:272;--w:78;--h:78"><i class="base"></i><i class="cap"></i></div><output data-v="param3" style="--x:517;--y:320"></output>
     <button class="push" id="tapdiv" aria-label="TAP DIVISION" title="TAP DIVISION can only be set on the pedal" style="--x:97;--y:406;--w:110;--h:76"></button>
     <button class="push" id="mem" aria-label="MEMORY: next preset, hold to store" title="Next preset, hold to store" style="--x:360;--y:406;--w:110;--h:76"></button>
     <i class="art led g" data-l="0" style="--x:427;--y:406;--w:34;--h:34"></i>
@@ -305,18 +309,23 @@ let turning = null;
 const NAMES = [['CHORUS', 0, -72, 0], ['CE-1\nCHORUS', 36, -59, 1], ['FLANGER', 56, -30, 1], ['PHASER', 61, 0, 1], ['VINTAGE\nPHASER', 56, 29, 1], ['CLASSIC VIBE', 35, 57, 1],
   ['VIBRATO', 0, 74, 0], ['TREMOLO', -35, 57, -1], ['ROTARY', -56, 30, -1], ['AUTO\nWAH', -61, 0, -1], ['SLICER', -56, -30, -1], ['OVERTONE', -35, -57, -1]];
 const U = v => `calc(${v.toFixed(2)} * var(--u))`;
+/** turns a knob element to an angle in degrees, clockwise from the right */
+function turnTo(el, deg) {
+  el.style.setProperty('--f', Math.floor((deg % 7.5 + 7.5) % 7.5 / 1.5) % 5); el.querySelector('.cap').style.transform = `rotate(${deg}deg)`;
+}
+let dialDeg = -90;
 function drawDial() {
-  const m = S.sound.mode, a = (-90 + 30 * m) * Math.PI / 180, c = Math.cos(a), n = Math.sin(a), [t, x, y, side] = NAMES[m];
+  const m = S.sound.mode, a = (-90 + 30 * m) * Math.PI / 180, [t, x, y, side] = NAMES[m], b = $('#dial b'), mk = $('#dial .mk');
+  dialDeg += ((-90 + 30 * m - dialDeg) % 360 + 540) % 360 - 180; turnTo($('#dial .k'), dialDeg);   // the short way round
+  mk.style.left = U(120 + 53 * Math.cos(a)); mk.style.top = U(86 + 53 * Math.sin(a));
   // the chosen name is lit on top of its print; 4 units of padding on each side
-  $('#dial').innerHTML = `<i class="k"></i><i class="dot" style="left:${U(120 + 26.3 * c)};top:${U(86 - 4.7 + 26.3 * n)}"></i><i class="dot mk" style="left:${U(120 + 53 * c)};top:${U(86 + 53 * n)}"></i>`
-    + `<b style="left:${U(120 + x - side * 4)};top:${U(86 + y)};transform:translate(${-50 + 50 * side}%,-50%);text-align:${side < 0 ? 'right' : 'left'}">${t}</b>`;
+  b.textContent = t; b.style.cssText = `left:${U(120 + x - side * 4)};top:${U(86 + y)};transform:translate(${-50 + 50 * side}%,-50%);text-align:${side < 0 ? 'right' : 'left'}`;
   $('#dial').setAttribute('aria-valuenow', m + 1); $('#dial').setAttribute('aria-valuetext', MODES[m][0]);
 }
 function draw(list) {
   const s = S.sound, p = S.presets[S.current], ed = p.sound && !same(p.sound, s);
   $$('.knob').forEach(el => { const k = el.dataset.k, i = knobInfo(k), v = s[k];
-    const a = (125 + 290 * v / 127) * Math.PI / 180, sm = k[0] === 'p', q = sm ? 32.5 : 28;
-    el.innerHTML = `<i class="dot" style="left:${50 + q * Math.cos(a)}%;top:${50 - (sm ? 6.5 : 5) + q * Math.sin(a)}%${sm ? ';width:11.5%;height:11.5%' : ''}"></i>`; $(`[data-v=${k}]`).textContent = valueText(k);
+    el.classList.toggle('turn', turning === k); turnTo(el, 125 + 290 * v / 127); $(`[data-v=${k}]`).textContent = valueText(k);
     el.setAttribute('aria-label', i[0] + ', ' + i[1]); el.setAttribute('aria-valuenow', v); el.setAttribute('aria-valuetext', valueText(k)); });
   display(turning ? String(pct(s[turning])) : label(S.current)); drawDial();
   $$('[data-p]').forEach(e => { e.textContent = e.dataset.p + '  ' + knobInfo('param' + e.dataset.p)[0]; }); $$('[data-l]').forEach(e => e.classList.toggle('on', +e.dataset.l === S.current));

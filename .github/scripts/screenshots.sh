@@ -16,6 +16,15 @@ SIZE=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1)
 W=${SIZE%x*}; H=${SIZE#*x}
 NAVY=$((H - H * 7 / 100))
 shot 01-pedal
+# Turn RATE and PARAM 1 with a finger and pick another mode, then photograph the pedal again (01 and 08 must differ).
+adb shell input swipe $((W * 44 / 100)) $((H * 36 / 100)) $((W * 80 / 100)) $((H * 36 / 100)) 500
+adb shell input swipe $((W * 48 / 100)) $((H * 464 / 1000)) $((W * 48 / 100)) $((H * 40 / 100)) 500
+adb shell input tap $((W * 37 / 100)) $((H * 466 / 1000))
+sleep 2
+shot 08-turned
+adb shell am force-stop se.jonsolberg.md200
+adb shell am start -n se.jonsolberg.md200/.MainActivity
+sleep 4
 adb shell input swipe $((W / 2)) $((H * 75 / 100)) $((W / 2)) $((H * 35 / 100)) 300
 sleep 1
 shot 02-pedal-scrolled
