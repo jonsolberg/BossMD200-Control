@@ -1,22 +1,25 @@
 // MD-200 Control – Copyright (C) 2026 Jon Solberg – GPL v3 or later, see LICENSE.
 package se.jonsolberg.md200.ui
 
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -34,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -56,7 +60,7 @@ fun PedalScreen(vm: Md200ViewModel, onOpenSettings: () -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         if (maxWidth >= 720.dp) {
             Row(Modifier.fillMaxSize()) {
-                Column(Modifier.weight(1.1f).verticalScroll(rememberScrollState())) { Panel(vm) }
+                Column(Modifier.weight(1.1f).verticalScroll(rememberScrollState())) { Panel(vm) { storing = true } }
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                     Notices(vm, onOpenSettings)
                     MemoryBar(vm) { storing = true }
@@ -67,7 +71,7 @@ fun PedalScreen(vm: Md200ViewModel, onOpenSettings: () -> Unit) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                 Notices(vm, onOpenSettings)
                 MemoryBar(vm) { storing = true }
-                Panel(vm)
+                Panel(vm) { storing = true }
                 Extras(vm)
             }
         }
@@ -97,41 +101,81 @@ private fun Notices(vm: Md200ViewModel, onOpenSettings: () -> Unit) {
     }
 }
 
-/** The pedal's controls on its blue metal. */
+/** The pedal's controls, placed as on the pedal. */
 @Composable
-private fun Panel(vm: Md200ViewModel) {
+private fun Panel(vm: Md200ViewModel, onStore: () -> Unit) {
     val s = vm.sound
     val m = s.info
+    val context = LocalContext.current
     /** While a knob turns, the display shows its value, as on the pedal. */
     var turning by remember { mutableStateOf<Ctl?>(null) }
     val shown = turning?.let { t -> "${s.values().first { it.first == t }.second.let(::pct)}" } ?: Md200.slotLabel(vm.current)
+    val beat = beat(vm.tappedBpm)
 
-    @Composable
-    fun knob(ctl: Ctl, label: String, value: Int, modifier: Modifier, what: String, param: Param? = null) = PedalKnob(
-        label, value, param?.let { formatParam(it, value) } ?: "${pct(value)}", { vm.setValue(ctl, it) }, modifier,
-        description = "$label, $what", onTurning = { turning = if (it) ctl else null },
-    )
+    PanelLayout(Modifier.fillMaxWidth().steelPaint()) {
+        @Composable
+        fun knob(ctl: Ctl, value: Int, x: Int, y: Int, size: Int, name: String, param: Param? = null) {
+            val text = param?.let { formatParam(it, value) } ?: "${pct(value)}"
+            PedalKnob(value, text, name, { vm.setValue(ctl, it) }, Modifier.at(x, y).size(size(size)), { turning = if (it) ctl else null })
+            Print(text, x, y + size / 2 + (if (param == null) 13 else 17), 16, FontWeight.Medium)
+        }
 
-    Column(Modifier.fillMaxWidth().steelPaint().padding(horizontal = 12.dp, vertical = 16.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            SegmentDisplay(shown, Modifier.weight(1.25f).height(62.dp))
-            Spacer(Modifier.width(6.dp))
-            knob(Ctl.RATE, "RATE", s.rate, Modifier.weight(1f), m.rate)
-            knob(Ctl.DEPTH, "DEPTH", s.depth, Modifier.weight(1f), m.depth)
-            knob(Ctl.LEVEL, "E.LEVEL", s.level, Modifier.weight(1f), m.level)
+        SegmentDisplay(shown, Modifier.at(121, 115).size(size(140), size(84)))
+        Print("RATE", 263, 50, 19)
+        Print("DEPTH", 390, 50, 19)
+        Print("E. LEVEL", 516, 50, 19)
+        knob(Ctl.RATE, s.rate, 263, 115, 98, "RATE, ${m.rate}")
+        knob(Ctl.DEPTH, s.depth, 390, 115, 98, "DEPTH, ${m.depth}")
+        knob(Ctl.LEVEL, s.level, 516, 115, 98, "E.LEVEL, ${m.level}")
+
+        ModeDial(s.mode, m.name, vm::setMode, Modifier.at(118, 278).size(size(246), size(170)))
+
+        Box(Modifier.at(301, 202).size(size(100), size(2)).background(Ink))
+        Print("PARAM", 399, 202, 17)
+        Box(Modifier.at(497, 202).size(size(100), size(2)).background(Ink))
+        listOf(m.p1, m.p2, m.p3).forEachIndexed { i, p -> Print("${i + 1} ${p.short}", 285 + 116 * i, 225, 15) }
+        knob(Ctl.P1, s.p1, 285, 274, 78, "PARAM 1, ${m.p1.name}", m.p1)
+        knob(Ctl.P2, s.p2, 401, 274, 78, "PARAM 2, ${m.p2.name}", m.p2)
+        knob(Ctl.P3, s.p3, 517, 274, 78, "PARAM 3, ${m.p3.name}", m.p3)
+
+        // MIDI reaches neither this button nor its setting, so its lamps stay dark.
+        Print("TAP DIVISION", 97, 378, 16)
+        PushButton("TAP DIVISION", 97, 408, {
+            Toast.makeText(context, "TAP DIVISION can only be set on the pedal", Toast.LENGTH_SHORT).show()
+        })
+        listOf("1/1", "1/2", "1/4", "1/8", "TRI").forEachIndexed { i, t ->
+            Print(t, 164 + 27 * i, 384, 12)
+            Lamp(164 + 27 * i, 408, false)
         }
-        Spacer(Modifier.height(10.dp))
-        ModeDial(Md200.MODES.map { it.name.replace("Vintage ", "Vintage\n") }, s.mode, vm::setMode, Modifier.fillMaxWidth().height(232.dp))
-        Spacer(Modifier.height(10.dp))
-        Row(Modifier.fillMaxWidth()) {
-            knob(Ctl.P1, m.p1.short, s.p1, Modifier.weight(1f), m.p1.name, m.p1)
-            knob(Ctl.P2, m.p2.short, s.p2, Modifier.weight(1f), m.p2.name, m.p2)
-            knob(Ctl.P3, m.p3.short, s.p3, Modifier.weight(1f), m.p3.name, m.p3)
+
+        Print("MEMORY", 360, 378, 16)
+        PushButton("MEMORY", 360, 408, { vm.step(1) }, onStore)
+        Print("(STORE: HOLD)", 360, 433, 11)
+        listOf("MAN", "1", "2", "3", "4").forEachIndexed { i, t ->
+            Print(t, 427 + 27 * i, 384, if (i == 0) 12 else 15)
+            Lamp(427 + 27 * i, 408, vm.current == i, if (i == 0) LampGreen else LampRed)
         }
-        Spacer(Modifier.height(22.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Footswitch("ON/OFF", vm.engaged, vm::toggleEffect)
-            Footswitch("MEMORY/TAP", beat(vm.tappedBpm), vm::tap)
+
+        // Where the top plate steps down to the footswitches.
+        Box(Modifier.at(300, 490).size(size(600), size(5)).background(Color.Black.copy(alpha = 0.18f)))
+
+        Print("ON/OFF", 107, 586, 25, FontWeight.Black)
+        Box(Modifier.at(107, 615).size(size(120), size(13)).background(if (vm.engaged) LampRed else LampOff))
+        Footswitch("ON/OFF", vm.engaged, vm::toggleEffect, Modifier.at(107, 692).size(size(104)))
+        Print("MEMORY/\nTAP", 494, 571, 25, FontWeight.Black)
+        Box(Modifier.at(494, 615).size(size(120), size(13)).background(if (beat) LampRed else LampOff))
+        Footswitch("MEMORY/TAP", beat, vm::tap, Modifier.at(494, 692).size(size(104)))
+    }
+}
+
+/** Lists the modes by name, for when the print round the dial is too small. */
+@Composable
+private fun ModeMenu(vm: Md200ViewModel) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        Key("${vm.sound.info.name}  ▾", { open = true })
+        DropdownMenu(open, { open = false }) {
+            Md200.MODES.forEachIndexed { i, m -> DropdownMenuItem({ Text(m.name) }, { vm.setMode(i); open = false }) }
         }
     }
 }
@@ -195,7 +239,8 @@ private fun MemoryBar(vm: Md200ViewModel, onStore: () -> Unit) {
 private fun Extras(vm: Md200ViewModel) {
     val m = vm.sound.info
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
-        Section(m.name) {
+        Section("Mode") {
+            ModeMenu(vm)
             listOf(
                 "RATE" to m.rate, "DEPTH" to m.depth, "E.LEVEL" to m.level,
                 m.p1.short to m.p1.name, m.p2.short to m.p2.name, m.p3.short to m.p3.name,

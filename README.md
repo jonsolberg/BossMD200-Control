@@ -11,6 +11,7 @@ Sister app to [Iridium Control](https://github.com/jonsolberg/strymoniridiumcont
 
 ## Features
 
+- Laid out like the pedal: same knobs, buttons and lights in the same places
 - All 12 modes, with the PARAM knobs named after what they do in each mode
 - Follows the knobs on the pedal when its MIDI OUT is connected
 - Library for the 127 memories, with import, export and backup (same files in the app and on the web)

@@ -32,6 +32,8 @@ val SyncAmber = Color(0xFFE5B04A)
 val Steel = Color(0xFF4A93BA)
 val Ink = Color(0xFF0C161C)
 val LampRed = Color(0xFFFF3B4E)
+val LampOff = Color(0xFF4E2630)
+val LampGreen = Color(0xFF3BE08A)
 
 private val scheme = darkColorScheme(
     primary = Color(0xFF7DBEE0),
