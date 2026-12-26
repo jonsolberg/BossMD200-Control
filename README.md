@@ -8,6 +8,12 @@ Sister app to [Iridium Control](https://github.com/jonsolberg/strymoniridiumcont
 > Early version, not yet tested with a real pedal. Independent hobby project, not affiliated with BOSS or Roland.
 
 <p align="center"><img src="docs/web-editor.webp" width="760" alt="The web editor"></p>
+<p align="center">
+  <img src="docs/app-pedal.webp" width="190" alt="App: the pedal and the preset bar">
+  <img src="docs/app-pedal-2.webp" width="190" alt="App: knob guide and live edit">
+  <img src="docs/app-presets.webp" width="190" alt="App: the preset library">
+  <img src="docs/app-settings.webp" width="190" alt="App: MIDI connection and pedal settings">
+</p>
 
 ## Features
 
@@ -54,6 +60,7 @@ release when the `SIGNING_*` secrets are set.
 
 The default CC numbers come from the
 [Morningstar forum](https://forum.morningstar.io/t/boss-200-series-pedals/4146).
+The panel lettering is [Roboto Condensed](https://fonts.google.com/specimen/Roboto+Condensed) (SIL Open Font License).
 
 ## Support
 
