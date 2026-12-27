@@ -1,18 +1,17 @@
 # MD-200 Control (web+Android)
 
 An editor and sound library for the BOSS MD-200 modulation pedal, as a
-**[web editor](https://jonsolberg.github.io/BossMD200-Control/)** and an **Android app** (8.0 or later).
+**[web editor](https://jonsolberg.github.io/BossMD200-Control/)** and an **[Android app](https://github.com/jonsolberg/BossMD200-Control/releases/latest)** (8.0 or later).
 Sister app to [Iridium Control](https://github.com/jonsolberg/strymoniridiumcontrol) and
 [Terraform Control](https://github.com/jonsolberg/wamplerterraformcontrol).
 
 > Early version, not yet tested with a real pedal. Independent hobby project, not affiliated with BOSS or Roland.
 
-<p align="center"><img src="docs/web-editor.webp" width="760" alt="The web editor"></p>
+<p align="center"><img src="docs/web-editor.webp" width="100%" alt="The web editor: the pedal and the preset library"></p>
 <p align="center">
-  <img src="docs/app-pedal.webp" width="190" alt="App: the pedal and the preset bar">
-  <img src="docs/app-pedal-2.webp" width="190" alt="App: knob guide and live edit">
-  <img src="docs/app-presets.webp" width="190" alt="App: the preset library">
-  <img src="docs/app-settings.webp" width="190" alt="App: MIDI connection and pedal settings">
+  <img src="docs/app-pedal.webp" width="32%" alt="Android app: the pedal">
+  <img src="docs/app-live.webp" width="32%" alt="Android app: knob guide and live edit">
+  <img src="docs/app-presets.webp" width="32%" alt="Android app: the preset library">
 </p>
 
 ## Features
