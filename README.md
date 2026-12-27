@@ -5,7 +5,7 @@ An editor and sound library for the BOSS MD-200 modulation pedal, as a
 Sister app to [Iridium Control](https://github.com/jonsolberg/strymoniridiumcontrol) and
 [Terraform Control](https://github.com/jonsolberg/wamplerterraformcontrol).
 
-> Early version, not yet tested with a real pedal. Independent hobby project, not affiliated with BOSS or Roland.
+> Independent hobby project, not affiliated with BOSS or Roland.
 
 <p align="center"><img src="docs/web-editor.webp" width="100%" alt="The web editor: the pedal and the preset library"></p>
 <p align="center">
