@@ -7,6 +7,8 @@
 <title>MD-200 Control – web editor for the BOSS MD-200</title>
 <meta name="description" content="Edit the BOSS MD-200 in the browser over MIDI: all 12 modes, the knobs and a preset library for its 127 memories.">
 <link rel="icon" href="img/icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1d2026">
 <style>
 :root{--bg:#f4f2ee;--card:#fff;--ink:#1f2328;--muted:#6b6f76;--line:#e2ded6;--accent:#d9572b;--good:#2e8b57;--amber:#c8860b;
   --panel:#1d2026;--panel2:#2a2e36;--knob:#d7d9dd;--led:#ff4b3a}
@@ -105,7 +107,7 @@ dialog{width:calc(100% - 32px)}dialog label{display:block;margin-bottom:10px}dia
   <span class="grow"></span>
   <button class="primary" id="connect">Connect pedal</button>
   <div class="sub">Edit the BOSS MD-200 over MIDI – all 12 modes, the knobs and a preset library for its 127 memories.
-    Also as an <a href="https://github.com/jonsolberg/BossMD200-Control">Android app</a>.</div>
+    On a phone, add it to the home screen to use it like an app.</div>
 </header>
 
 <div class="notice show" id="nomidi" hidden><b>This browser can't talk to MIDI devices.</b> Use Chrome, Edge or Opera on a computer,
@@ -156,6 +158,9 @@ dialog{width:calc(100% - 32px)}dialog label{display:block;margin-bottom:10px}dia
     <div class="lbl">Mode</div><select id="mname" aria-label="Mode"></select>
     <div id="types"></div>
     <div class="lbl">Expression</div><input type="range" id="ex" min="0" max="127" value="0" style="width:100%" aria-label="Expression">
+    <div class="lbl">MIDI clock</div>
+    <div class="row"><input type="number" id="bpm" min="40" max="300" style="width:80px" aria-label="Clock tempo in BPM"> BPM <button id="clk">Start clock</button></div>
+    <div class="desc">Locks the modulation to a tempo. SYN in the pedal's menu must be on Aut.</div>
     <div class="lbl">External switches</div><div class="row"><button data-press="CTL1">CTL 1</button><button data-press="CTL2">CTL 2</button></div>
     <div class="lbl">Mode memories</div>
     <label><input type="checkbox" id="mm"> Change MODE from here</label>
@@ -177,12 +182,12 @@ dialog{width:calc(100% - 32px)}dialog label{display:block;margin-bottom:10px}dia
     <div class="plist" id="list"></div>
     <div class="desc">Green = stored in the pedal, amber = only here. Click a preset to load it.</div>
     <div class="row" style="margin-top:10px"><button id="exp">Export backup</button><button id="imp">Import</button><input type="file" id="file" accept=".json,application/json" hidden></div>
-    <div class="desc">Backups are the same JSON files as the Android app's <i>Settings → Backup</i>.</div>
+    <div class="desc">The backup has all your presets and settings, so you can move them to another computer or phone.</div>
   </div>
 
   <div class="card">
     <h2>About</h2>
-    <div>MD-200 Control · © 2026 Jon Solberg · free and open source (GNU GPL v3).</div>
+    <div>MD-200 Control <span id="version"></span> · © 2026 Jon Solberg · free and open source (GNU GPL v3).</div>
     <div class="desc">An independent project, not affiliated with BOSS or Roland. Settings and presets are kept in this browser.</div>
     <div class="row" style="margin-top:10px"><a href="https://jonsolberg.se:8080/">jonsolberg.se – more apps and games</a> · <a href="https://github.com/jonsolberg/BossMD200-Control">Source and help on GitHub</a></div>
     <div class="row" style="margin-top:10px"><a class="kofi" href="https://ko-fi.com/jonsolberg" style="text-decoration:none;border-radius:999px;padding:7px 14px">❤️ Support me on Ko-fi</a></div>
@@ -191,7 +196,7 @@ dialog{width:calc(100% - 32px)}dialog label{display:block;margin-bottom:10px}dia
 </div>
 </div>
 
-<footer>Works in Chrome, Edge and Opera, and in Chrome on Android. Needs MD-200 firmware 1.13 or newer.</footer>
+<footer>Works in Chrome, Edge and Opera, and in Chrome on Android. Works offline once you have opened it. Needs MD-200 firmware 1.13 or newer.</footer>
 </div>
 <dialog id="dlg"><form method="dialog"><h3 style="margin-top:0"></h3><div class="body"></div><div class="row" style="justify-content:flex-end;margin-top:14px"></div></form></dialog>
 
@@ -201,7 +206,9 @@ const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAl
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), sleep = ms => new Promise(r => setTimeout(r, ms));
 
-/* ---- the pedal (same model as the app, see Md200.kt) ---- */
+const VERSION = '0.4.0';
+
+/* ---- the pedal ---- */
 const CTL = { RATE: ['RATE', 'RTC', 17], DEPTH: ['DEPTH', 'DPC', 18], LEVEL: ['E.LEVEL', 'ELC', 19], P1: ['PARAM 1', 'P1C', 20], P2: ['PARAM 2', 'P2C', 21],
   P3: ['PARAM 3', 'P3C', 22], EFFECT: ['Effect on/off', 'EFC', 27], MEM_TAP: ['MEMORY/TAP', 'MEC', 82], CTL1: ['CTL 1', 'C1C', 80], CTL2: ['CTL 2', 'C2C', 81], EXP: ['Expression', 'EPC', 16] };
 const KEYS = { rate: 'RATE', depth: 'DEPTH', level: 'LEVEL', param1: 'P1', param2: 'P2', param3: 'P3' };
@@ -244,9 +251,9 @@ const SEEDS = [['Wide Chorus', snd(0, 38, 72, 76, 80, 20, 110)], ['Slow Flange',
 const readCc = o => Object.fromEntries(Object.keys(CTL).map(c => [c, validCc(o && o[c]) ? o[c] : CTL[c][2]]));
 let saved = {}; try { saved = JSON.parse(localStorage.getItem('md200')) || {}; } catch (e) { /* storage blocked */ }
 const S = { presets: readPresets(saved.presets || SEEDS), current: num(saved.current, 5, 0, 127), channel: num(saved.channel, 0, 0, 15), cc: readCc(saved.cc),
-  mm: !!saved.mm, follow: saved.follow !== false, base: num(saved.base, MAXBASE, 1, MAXBASE), sound: null, on: true, pending: null, pedalMode: null };
+  mm: !!saved.mm, follow: saved.follow !== false, base: num(saved.base, MAXBASE, 1, MAXBASE), bpm: num(saved.bpm, 120, 40, 300), sound: null, on: true, pending: null, pedalMode: null };
 S.sound = saved.sound ? readSound(saved.sound) : { ...(S.presets[S.current].sound || SEEDS[0].sound) };
-function keep() { try { localStorage.setItem('md200', JSON.stringify({ presets: S.presets.filter(p => p.sound), current: S.current, channel: S.channel, cc: S.cc, mm: S.mm, follow: S.follow, base: S.base, sound: S.sound })); } catch (e) { /* storage blocked */ } }
+function keep() { try { localStorage.setItem('md200', JSON.stringify({ presets: S.presets.filter(p => p.sound), current: S.current, channel: S.channel, cc: S.cc, mm: S.mm, follow: S.follow, base: S.base, bpm: S.bpm, sound: S.sound })); } catch (e) { /* storage blocked */ } }
 const reserved = n => S.mm && n >= S.base && n < S.base + 12 ? n - S.base : null;
 const storable = n => Number.isInteger(n) && n >= 1 && n < SLOTS && reserved(n) === null;
 
@@ -278,6 +285,26 @@ function receive(e) {
     keep(); draw(true);
   }
 }
+/* ---- MIDI clock: 24 pulses per quarter note ----
+   Pulses are handed to the browser a little ahead with exact times, so they stay even when the page is busy.
+   A worker keeps the time, because browsers slow down the timers of pages in the background. */
+const clock = { on: false, port: null, next: 0, worker: null,
+  start(port) {
+    if (this.on || !port) return;
+    this.worker = this.worker || new Worker(URL.createObjectURL(new Blob(['let t;onmessage=e=>{clearInterval(t);if(e.data)t=setInterval(()=>postMessage(0),25)}'])));
+    this.worker.onmessage = () => this.fill();
+    this.on = true; this.port = port; this.next = performance.now() + 30; this.send(0xFA, this.next); this.fill(); this.worker.postMessage(1);
+  },
+  send(b, at) { try { this.port.send([b], at); } catch (e) { this.on = false; this.worker.postMessage(0); showClock(); } },   // unplugged
+  fill() {
+    const now = performance.now(); if (this.next < now - 500) this.next = now;   // after sleep: carry on, don't catch up
+    while (this.on && this.next < now + 120) { this.send(0xF8, this.next); this.next += 2500 / clockBpm(); }
+  },
+  stop() { if (!this.on) return; this.on = false; this.worker.postMessage(0); try { this.port.send([0xFC], this.next); } catch (e) { /* unplugged */ } }
+};
+const clockBpm = () => S.bpm;
+function showClock() { $('#clk').textContent = clock.on ? 'Stop clock' : 'Start clock'; $('#clk').disabled = !out && !clock.on; $('#clk').classList.toggle('primary', clock.on); }
+
 async function connect() {
   try { access = await navigator.requestMIDIAccess(); } catch (e) { $('#state').textContent = 'MIDI access was not allowed'; return; }
   access.onstatechange = ports; $('#ports').hidden = false; ports();
@@ -289,9 +316,9 @@ function ports() {
   fill($('#out'), access.outputs, out); fill($('#in'), access.inputs, inp); pick();
 }
 function pick() {
-  const o = access.outputs.get($('#out').value) || null; if (o !== out) S.pedalMode = null; out = o;
+  const o = access.outputs.get($('#out').value) || null; if (o !== out) { S.pedalMode = null; clock.stop(); } out = o;
   if (inp) inp.onmidimessage = null; inp = access.inputs.get($('#in').value) || null; if (inp) inp.onmidimessage = receive;
-  $('#state').textContent = out ? 'Connected: ' + out.name : 'No MIDI output'; $('#connect').textContent = out ? 'Refresh' : 'Connect pedal'; $('#status').classList.toggle('on', !!out); draw();
+  $('#state').textContent = out ? 'Connected: ' + out.name : 'No MIDI output'; $('#connect').textContent = out ? 'Refresh' : 'Connect pedal'; $('#status').classList.toggle('on', !!out); showClock(); draw();
 }
 
 /* ---- drawing ---- */
@@ -414,7 +441,7 @@ $('#save').onclick = async () => {
   if (await ask(`Save preset ${n} into the pedal`, `<ol><li>Hold MEMORY until the display shows Wrt.</li><li>Turn RATE until it shows <b>${label(n)}</b>.</li><li>Hold MEMORY again to write it.</li></ol>`, [['no', 'Cancel'], ['ok', 'Saved']])) { S.presets[n].sync = 'SYNCED'; change(); }
 };
 $('#exp').onclick = () => {
-  const data = { app: 'MD-200 Control', type: 'backup', version: 1, device: 'md200', settings: { midiChannel: S.channel, modeMemories: S.mm, modeBase: S.base, followPedal: S.follow, cc: S.cc },
+  const data = { app: 'MD-200 Control', type: 'backup', version: 1, device: 'md200', settings: { midiChannel: S.channel, modeMemories: S.mm, modeBase: S.base, followPedal: S.follow, clockBpm: S.bpm, cc: S.cc },
     presets: S.presets.filter(p => p.sound).map(p => ({ ...p, sound: { ...p.sound, modeName: MODES[p.sound.mode][0] } })) };
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })); a.download = 'md200-backup.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 };
@@ -425,13 +452,17 @@ $('#file').onchange = async e => {
     const r = JSON.parse(await f.text()); if (r.device !== 'md200') throw Error('This is not an MD-200 Control file.');
     if (r.type === 'backup') {
       if (!await ask('Restore backup', '<p>This replaces the library and settings here.</p>', [['no', 'Cancel'], ['ok', 'Restore']])) return;
-      const s = r.settings || {}; S.presets = readPresets(r.presets); S.channel = num(s.midiChannel, S.channel, 0, 15); S.mm = !!s.modeMemories; S.follow = s.followPedal !== false; S.base = num(s.modeBase, S.base, 1, MAXBASE); if (s.cc) S.cc = readCc(s.cc);
+      const s = r.settings || {}; S.presets = readPresets(r.presets); S.channel = num(s.midiChannel, S.channel, 0, 15); S.mm = !!s.modeMemories; S.follow = s.followPedal !== false; S.base = num(s.modeBase, S.base, 1, MAXBASE); S.bpm = num(s.clockBpm, S.bpm, 40, 300); $('#bpm').value = S.bpm; if (s.cc) S.cc = readCc(s.cc);
       if (reserved(S.current) !== null) S.current = 0;
     } else { const slots = S.presets.filter(p => storable(p.number) && !p.sound).map(p => p.number);
       (r.presets || []).filter(p => p.sound).forEach((p, i) => { if (slots[i]) S.presets[slots[i]] = { number: slots[i], name: String(p.name || ''), sound: readSound(p.sound), sync: 'EDITED' }; }); }
     change();
   } catch (x) { ask('Import failed', `<p>${esc(x.message)}</p>`, [['ok', 'OK']]); }
 };
+$('#bpm').value = S.bpm; $('#bpm').oninput = e => { if (e.target.value >= 40 && e.target.value <= 300) { S.bpm = num(+e.target.value, S.bpm, 40, 300); keep(); } };
+$('#bpm').onchange = e => { S.bpm = num(+e.target.value || S.bpm, S.bpm, 40, 300); e.target.value = S.bpm; keep(); };
+$('#clk').onclick = () => { if (clock.on) clock.stop(); else clock.start(out); log(clock.on ? `→ MIDI clock, ${S.bpm} BPM` : '→ MIDI clock stopped'); showClock(); };
+addEventListener('pagehide', () => clock.stop());
 $('#follow').onchange = e => { S.follow = e.target.checked; keep(); };
 $('#types').onclick = e => { const b = e.target.closest('button'); if (b) setKnob(b.dataset.t, +b.dataset.val); };
 $('#mm').onchange = e => { S.mm = e.target.checked; S.pending = null; if (reserved(S.current) !== null) S.current = 0; change(); };
@@ -441,8 +472,11 @@ $('#ccs').onchange = e => { const n = +e.target.value; if (validCc(n)) S.cc[e.ta
 $('#ch').innerHTML = Array.from({ length: 16 }, (_, i) => `<option value="${i}">${i + 1}</option>`).join(''); $('#ch').onchange = e => { S.channel = +e.target.value; keep(); };
 $('#out').onchange = $('#in').onchange = pick; $('#connect').onclick = connect;
 if (!navigator.requestMIDIAccess) { $('#nomidi').hidden = false; $('#connect').disabled = true; }
+$('#version').textContent = VERSION; showClock();
 draw(true);
 { const b = $('#list .cur'); if (b) $('#list').scrollTop = b.offsetTop - $('#list').offsetTop - 60; }
+/* works offline once it has been opened */
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
 </body>
 </html>
