@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- The pedal as a silhouette, for themed icons: enclosure with the display, knobs, light bars and switches cut out. -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp" android:height="108dp"
-    android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd"
-        android:pathData="M36,26.5h36a4.5,4.5 0 0,1 4.5,4.5v46a4.5,4.5 0 0,1 -4.5,4.5h-36a4.5,4.5 0 0,1 -4.5,-4.5v-46a4.5,4.5 0 0,1 4.5,-4.5zM35,30.5h12v8h-12zM51.1,34.5a4,4 0 1,0 8,0a4,4 0 1,0 -8,0zM65.1,34.5a4,4 0 1,0 8,0a4,4 0 1,0 -8,0zM35.5,49a6,6 0 1,0 12,0a6,6 0 1,0 -12,0zM53.4,49.5a3.3,3.3 0 1,0 6.6,0a3.3,3.3 0 1,0 -6.6,0zM65,49.5a3.3,3.3 0 1,0 6.6,0a3.3,3.3 0 1,0 -6.6,0zM36,62.5h10v2h-10zM62,62.5h10v2h-10zM36.6,73a4.4,4.4 0 1,0 8.8,0a4.4,4.4 0 1,0 -8.8,0zM62.6,73a4.4,4.4 0 1,0 8.8,0a4.4,4.4 0 1,0 -8.8,0z" />
-</vector>

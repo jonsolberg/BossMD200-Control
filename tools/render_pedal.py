@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Renders the pedal artwork shared by the app and the web editor, and the app icon.
+"""Renders the web editor's pedal artwork and icon.
 
     pip install numpy opencv-python-headless cairocffi fonttools brotli
     python3 tools/render_pedal.py path/to/roboto-condensed-latin-700-normal.woff2
@@ -12,7 +12,7 @@ import cairocffi as cairo, cv2, numpy as np
 from fontTools import ttLib, subset
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
-WEB, RES = os.path.join(ROOT, 'web/img'), os.path.join(ROOT, 'app/src/main/res')
+WEB = os.path.join(ROOT, 'web/img')
 K = 2.4                       # pixels per unit in the finished images
 INK = (0.075, 0.115, 0.145)
 rng = np.random.default_rng(200)
@@ -139,9 +139,9 @@ def foot(r):
 
 # ---------------------------------------------------------------- the print
 def font_file(woff):
-    """Subset for the names that change on screen: woff2 for the web, ttf for Android."""
+    """Subset for the names that change on screen: woff2 for the web, ttf for drawing the print."""
     f = ttLib.TTFont(woff); s = subset.Subsetter(); s.populate(text='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 .:/-%&()+'); s.subset(f)
-    f.flavor = None; os.makedirs(RES + '/font', exist_ok=True); ttf = RES + '/font/panel.ttf'; f.save(ttf)
+    f.flavor = None; ttf = os.path.join(tempfile.mkdtemp(), 'panel.ttf'); f.save(ttf)
     f.flavor = 'woff2'; os.makedirs(WEB, exist_ok=True); f.save(WEB + '/panel.woff2')
     fc = ctypes.CDLL('libfontconfig.so.1'); fc.FcConfigAppFontAddFile(None, os.path.abspath(ttf).encode())
     return ttLib.TTFont(ttf)['name'].getDebugName(1)
@@ -250,8 +250,8 @@ def glow(size, core, r, kind):
     return finish(rgb, a, 1)
 
 def save(name, img, q=88):
-    os.makedirs(WEB, exist_ok=True); os.makedirs(RES + '/drawable-nodpi', exist_ok=True)
-    for f in (f'{WEB}/{name}.webp', f'{RES}/drawable-nodpi/{name}.webp'): cv2.imwrite(f, img, [cv2.IMWRITE_WEBP_QUALITY, q])
+    os.makedirs(WEB, exist_ok=True)
+    cv2.imwrite(f'{WEB}/{name}.webp', img, [cv2.IMWRITE_WEBP_QUALITY, q])
 
 
 # ---------------------------------------------------------------- app icon: the pedal, simplified for small sizes
@@ -289,16 +289,16 @@ def icon(parts):
     s.flush(); o = np.ndarray((N, N, 4), np.uint8, buffer=bytes(s.get_data())).astype(np.float32); oa = o[..., 3:] / 255
     img[..., :3] = (o[..., :3] + img[..., :3] * (1 - oa)).astype(np.uint8)
     for px in (9.6, w - 9.6): put(foot_up, x0 + px, y0 + 46.4, 4.8 * 2.9)
-    os.makedirs(RES + '/mipmap-xxxhdpi', exist_ok=True)
     p = img.astype(np.float32); p[..., :3] *= p[..., 3:] / 255; p = cv2.resize(p, (432, 432), interpolation=cv2.INTER_AREA); al = np.maximum(p[..., 3:], 1e-3); p[..., :3] = p[..., :3] / al * 255
-    fg = np.clip(p + .5, 0, 255).astype(np.uint8); cv2.imwrite(RES + '/mipmap-xxxhdpi/ic_launcher_foreground.webp', fg, [cv2.IMWRITE_WEBP_QUALITY, 95])
-    # web icon: the same on the same cream ground, cut like a launcher icon
+    fg = np.clip(p + .5, 0, 255).astype(np.uint8)
+    # on a cream ground with rounded corners
     M = 256; yy, xx = np.mgrid[0:M, 0:M].astype(np.float32) / M * 72 + 18
     t = np.hypot(xx - 40, yy - 28) / 100
     bg = np.dstack([np.interp(t, (0, .6, 1), [c[i] for c in ((0xDA, 0xEC, 0xF4), (0xB2, 0xCF, 0xDC), (0x83, 0xA9, 0xB9))]) for i in range(3)])
     crop = cv2.resize(fg[72:360, 72:360], (M, M), interpolation=cv2.INTER_AREA).astype(np.float32); ca = crop[..., 3:] / 255
     out = crop[..., :3] * ca + bg * (1 - ca); m = edge(rrect(xx, yy, 54, 54, 72, 72, 16), .3) * 255
-    cv2.imwrite(WEB + '/icon.png', np.dstack([out, m]).astype(np.uint8))
+    icon = np.dstack([out, m]).astype(np.uint8); cv2.imwrite(WEB + '/icon.png', icon)
+    for n in (192, 512): cv2.imwrite(f'{WEB}/icon-{n}.png', cv2.resize(icon, (n, n), interpolation=cv2.INTER_AREA if n < M else cv2.INTER_LANCZOS4))
 
 
 if __name__ == '__main__':

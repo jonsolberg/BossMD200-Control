@@ -1,17 +1,19 @@
-# MD-200 Control (web+Android)
+# MD-200 Control (web)
 
-An editor and sound library for the BOSS MD-200 modulation pedal, as a
-**[web editor](https://jonsolberg.github.io/BossMD200-Control/)** and an **[Android app](https://github.com/jonsolberg/BossMD200-Control/releases/latest)** (8.0 or later).
-Sister app to [Iridium Control](https://github.com/jonsolberg/strymoniridiumcontrol) and
+An editor and preset library for the BOSS MD-200 modulation pedal that runs in the browser, on a computer or an
+Android phone. Nothing to install, and it works offline once you have opened it.
+Sister to [Iridium Control](https://github.com/jonsolberg/strymoniridiumcontrol) and
 [Terraform Control](https://github.com/jonsolberg/wamplerterraformcontrol).
+
+**[Open the editor](https://jonsolberg.github.io/BossMD200-Control/)**
 
 > Independent hobby project, not affiliated with BOSS or Roland.
 
 <p align="center"><img src="docs/web-editor.webp" width="100%" alt="The web editor: the pedal and the preset library"></p>
 <p align="center">
-  <img src="docs/app-pedal.webp" width="32%" alt="Android app: the pedal">
-  <img src="docs/app-live.webp" width="32%" alt="Android app: knob guide and live edit">
-  <img src="docs/app-presets.webp" width="32%" alt="Android app: the preset library">
+  <img src="docs/phone-pedal.webp" width="30%" alt="On a phone: the pedal">
+  <img src="docs/phone-settings.webp" width="30%" alt="On a phone: settings and MIDI clock">
+  <img src="docs/phone-presets.webp" width="30%" alt="On a phone: the preset library">
 </p>
 
 ## Features
@@ -19,15 +21,18 @@ Sister app to [Iridium Control](https://github.com/jonsolberg/strymoniridiumcont
 - Laid out like the pedal: same knobs, buttons and lights in the same places
 - All 12 modes, with the PARAM knobs named after what they do in each mode
 - Follows the knobs on the pedal when its MIDI OUT is connected
-- Library for the 127 memories, with import, export and backup (same files in the app and on the web)
-- Tap tempo, expression and CTL 1/2, plus MIDI clock in the app
+- Library for the 127 memories, with import, export and backup
+- Tap tempo, expression, CTL 1/2 and MIDI clock
 
 ## What you need
 
-- A USB MIDI interface (or a Bluetooth LE MIDI adapter) and a TRS MIDI cable such as BOSS BMIDI-5-35.
+- A USB MIDI interface and a TRS MIDI cable such as BOSS BMIDI-5-35.
   The pedal's USB port is only for updates.
 - MD-200 firmware 1.13 or later
-- For the web editor: Chrome or Edge
+- Chrome, Edge or Opera on a computer, or Chrome on Android with a USB OTG adapter
+- For MIDI clock: SYN on Aut in the pedal's menu
+
+On a phone, choose *Add to Home screen* in the browser menu to use it like an app.
 
 ## Changing mode
 
@@ -49,11 +54,6 @@ Factory defaults, which can be changed in the settings. Program Change 0 is MANU
 | 18 | DEPTH | 80 / 81 | CTL 1 / CTL 2 |
 | 19 | E.LEVEL | 82 | MEMORY/TAP |
 | 20 / 21 | PARAM 1 / 2 | | |
-
-## Building
-
-`./gradlew assembleRelease` (JDK 17, Android SDK 35). GitHub Actions builds every push to `main`, and publishes a
-release when the `SIGNING_*` secrets are set.
 
 ## Credits
 
